@@ -295,6 +295,8 @@ button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transit
 .winov .row img{height:clamp(70px,14vw,120px);filter:drop-shadow(0 0 10px rgba(241,213,138,.5))}
 .winov .c{font-size:12px;color:var(--sub);margin-top:16px}
 .skillban .ln{transition:opacity .25s,transform .25s} .skillban .ln.pend{opacity:0;transform:translateY(6px)}
+.bgmcredit{text-align:center;font-size:11px;color:var(--sub);margin-top:10px;letter-spacing:.05em}
+.bgmcredit a{color:var(--sub)}
 .sefab{position:fixed;right:14px;bottom:14px;z-index:40;background:rgba(10,20,14,.85);font-size:12px;padding:7px 14px}
 /* 能力の調整パネル */
 .dbg{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-start;padding:24px 12px;overflow:auto}
@@ -1722,6 +1724,7 @@ const SE = { ctx: null, buf: {}, muted: lsGet(MUTE_KEY) === '1' };
 function seUnlock() {
   if (SE.ctx) { if (SE.ctx.state === 'suspended') SE.ctx.resume(); return; }
   try { SE.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+  setTimeout(bgmSync, 0);
   for (const n of SE_NAMES) {
     fetch(`se/${n}.wav`).then(r => r.arrayBuffer()).then(b => SE.ctx.decodeAudioData(b)).then(buf => { SE.buf[n] = buf; }).catch(() => {});
   }
@@ -1732,6 +1735,39 @@ function play(name, { rate = 1, gain = 1 } = {}) {
   src.buffer = SE.buf[name]; src.playbackRate.value = rate; g.gain.value = gain * 0.8;
   src.connect(g).connect(SE.ctx.destination); src.start();
 }
+// ---------------- BGM(バトル中だけ流す) ----------------
+// 音源: たつろー・Tスタ 様「Hypnotic Poison」 https://t-studio.booth.pm/items/6593045
+const BGM_SRC = 'BGM/Hypnotic_Poison/Hypnotic_Poison_loop.mp3';
+const BGM_VOL = 0.35;   // 効果音より小さめ
+const BGM_FADE = 1.2;   // 止めるときのフェードアウト(秒)
+const BGM = { buf: null, loading: false, src: null, gain: null };
+function bgmWanted() {
+  if (SE.muted || document.hidden || S.screen !== 'game') return false;
+  const V = S.V, B = V?.battle;
+  if (!B || (V.phase !== 'battle' && V.phase !== 'result')) return false;
+  return !(PB.shown >= B.turns.length && !PB.busy); // 決着を見せ終わったら止める
+}
+function bgmSync() {
+  const want = bgmWanted();
+  if (want && !BGM.src) {
+    if (!SE.ctx) return;
+    if (!BGM.buf) {
+      if (!BGM.loading) { BGM.loading = true; fetch(BGM_SRC).then(r => r.arrayBuffer()).then(b => SE.ctx.decodeAudioData(b)).then(buf => { BGM.buf = buf; bgmSync(); }).catch(() => {}).finally(() => { BGM.loading = false; }); }
+      return;
+    }
+    const src = SE.ctx.createBufferSource(), g = SE.ctx.createGain(), t = SE.ctx.currentTime;
+    src.buffer = BGM.buf; src.loop = true;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(BGM_VOL, t + 0.8);
+    src.connect(g).connect(SE.ctx.destination); src.start();
+    Object.assign(BGM, { src, gain: g });
+  } else if (!want && BGM.src) {
+    const { src, gain } = BGM, t = SE.ctx.currentTime;
+    gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0, t + BGM_FADE);
+    src.stop(t + BGM_FADE + 0.05);
+    Object.assign(BGM, { src: null, gain: null });
+  }
+}
+document.addEventListener('visibilitychange', bgmSync);
 document.addEventListener('pointerdown', seUnlock, true);
 document.addEventListener('keydown', seUnlock, true);
 function renderMute() {
@@ -1778,6 +1814,7 @@ function render() {
   else if (sc === 'room') html = viewRoom();
   else if (sc === 'game') { syncPlayback(); html = viewGame(); }
   patch($app, html);
+  bgmSync();
 }
 // 入力中の欄を壊さないよう、変わったときだけ書き換える
 let lastHtml = '';
@@ -2117,7 +2154,8 @@ function viewBattle() {
       <label class="toggle" style="margin-top:10px"><input type="checkbox" id="autoRoll" ${S.autoRoll ? 'checked' : ''}> 自分の番は自動で振る</label>`;
   }
   return `<div class="tbl-head"><span>BATTLE</span><span>${shownAll && V.phase === 'result' ? 'GAME OVER' : ''}</span></div>
-    <div class="arena">${top}</div>`;
+    <div class="arena">${top}</div>
+    <div class="bgmcredit">♪ BGM「Hypnotic Poison」 by <a href="https://t-studio.booth.pm/items/6593045" target="_blank" rel="noopener">たつろー・Tスタ</a> 様</div>`;
 }
 // 2人の状態(毒・死の宣告は重なった分を1つずつ並べる)
 function statusRows(s) {
@@ -2306,7 +2344,7 @@ $app.addEventListener('keydown', e => {
 });
 
 document.getElementById('muteBtn').addEventListener('click', () => {
-  SE.muted = !SE.muted; lsSet(MUTE_KEY, SE.muted ? '1' : null); renderMute();
+  SE.muted = !SE.muted; lsSet(MUTE_KEY, SE.muted ? '1' : null); renderMute(); bgmSync();
   if (!SE.muted) { seUnlock(); setTimeout(() => play('chip'), 60); }
 });
 renderMute();
