@@ -403,6 +403,9 @@ const BID_MAX = 999;           // 入札の上限
 const DICE_COUNT = 10;         // 1ゲームで競りに出すダイスの数(24体から抽選)
 const LIFE_PER_CHIP = 1;       // バトルのライフ = 残りチップ×この数(調整パネルで変えられる)
 const FACES = 6;               // ダイスの面数
+const FATIGUE_START = 10;      // 長期戦: このターン数が過ぎたら、両者が自分の番の終わりに毎回ダメージ(防御で防げない)
+const FATIGUE_DMG = 50;        // 長期戦のダメージ。FATIGUE_STEP ターンごとにこの数だけ増える
+const FATIGUE_STEP = 5;
 const TURN_LIMIT = 50;         // このターン数で決着しなければ残りライフが多い方の勝ち(1ターン=両者が1回ずつ振る)
 const SHOW_TIE_AMOUNT = true;  // 同額だったとき、再入札の前にその金額を見せる
 const ROLL_ANIM_MS = 900;      // ダイスが転がる演出の長さ(立体ダイスが使えないときの代わりの演出)
@@ -677,6 +680,9 @@ function derive(pub, rev) {
   return V;
 }
 
+// 長期戦のダメージ(そのターンに受ける量。0 ならまだ始まっていない)
+// 例: 10ターン過ぎたら → 11〜15ターンは50、16〜20ターンは100、21〜25ターンは150…
+const fatigueDmg = round => round <= FATIGUE_START ? 0 : FATIGUE_DMG * (1 + Math.floor((round - FATIGUE_START - 1) / FATIGUE_STEP));
 // ---------------- バトルのシミュレーション ----------------
 // 1ターン = 両者が1回ずつ番を持つ。番の人は使えるダイスを全部同時に振る。
 //  使えるダイス = 落札したダイス(壊れた・押し出された・麻痺・奪われ中を除く) + 引き寄せて借りているダイス + デコイ
@@ -883,6 +889,14 @@ function simulate(owned, life, rng) {
       const L = [];
       hurt(me, M.poison); L.push(`${R(me)}に${M.poison}ダメージ(毒)`); E(L, { t: 'hit', from: me, to: me, n: M.poison, src: 'poison' });
       T.steps.push({ kind: 'poison', lines: L, ev: L.ev, snap: snap() });
+      if ((result = judge())) break outer;
+    }
+    // 番の終わり: 長期戦のダメージ(防御では防げない)
+    const fd = fatigueDmg(T.round);
+    if (fd) {
+      const L = [];
+      hurt(me, fd); L.push(`${R(me)}に${fd}ダメージ(長期戦)`); E(L, { t: 'hit', from: me, to: me, n: fd, src: 'fatigue' });
+      T.steps.push({ kind: 'fatigue', lines: L, ev: L.ev, snap: snap() });
       if ((result = judge())) break outer;
     }
     // 番の終わりの後始末: 押し出し・麻痺・出目ずらしはこの番で終わり。借りていたダイスを返し、新しく引き寄せたものを次の番に回す
@@ -1360,6 +1374,9 @@ function showBanner(role, st) {
   if (st.kind === 'poison') {
     head = `<b>${who(role)}</b>の番の終わり`;
     name = '<div class="bn tick">☠ 毒が回る</div>';
+  } else if (st.kind === 'fatigue') {
+    head = `<b>${who(role)}</b>の番の終わり ・ ${FATIGUE_START}ターンを過ぎた`;
+    name = '<div class="bn tick">⏳ 長期戦のダメージ</div>';
   } else if (st.kind === 'none') {
     head = `<b>${who(role)}</b>の番`;
     name = '<div class="bn tick">振れるダイスがない</div>';
@@ -1640,6 +1657,7 @@ async function fxPlay(ev, apply, ctx = {}) {
     case 'hit': {
       const foe = ev.from !== ev.to && ev.src !== 'poison', sid = ctx.id;
       if (ev.src === 'poison') { fxSmoke(ev.to); await sleep(300); }
+      else if (ev.src === 'fatigue') { fxPop(ev.to, '⏳ 長期戦', 'fire', 1000); fxFlash('#7a1a10', 260, .35); await sleep(260); }
       else if (ev.from === ev.to) { fxRing(ev.to, 'self'); await sleep(160); }
       else if (ctx.ko) await fxFinalFly(ev.from, ev.to);
       else if (sid === 'shinonome') await fxFireball(ev.to, 'fire');
@@ -2290,7 +2308,9 @@ function viewBattle() {
   } else {
     const nextT = PB.busy ? B.turns[PB.shown] : B.turns[V.rolled];
     const myTurn = V.phase === 'battle' && V.need.by === me() && !PB.busy && PB.shown >= V.rolled;
-    const turnInfo = nextT ? `ターン <b>${nextT.round}</b> / ${TURN_LIMIT} ・ <b class="${cls(nextT.role)}">${who(nextT.role)}</b>の番` : '';
+    const fdNow = nextT ? fatigueDmg(nextT.round) : 0, fdNext = nextT ? fatigueDmg(Math.max(nextT.round, FATIGUE_START) + 1) : 0;
+    const turnInfo = nextT ? `ターン <b>${nextT.round}</b> / ${TURN_LIMIT} ・ <b class="${cls(nextT.role)}">${who(nextT.role)}</b>の番`
+      + (fdNow ? ` ・ <span style="color:var(--op)">⏳ 長期戦: 番の終わりに${fdNow}ダメージ</span>` : nextT.round > FATIGUE_START - 3 ? ` ・ <span class="muted">${FATIGUE_START + 1}ターン目から長期戦(番の終わりに${fdNext}ダメージ)</span>` : '') : '';
     const firstInfo = `先攻: <b class="${cls(B.first)}">${who(B.first)}</b>${B.tied ? '(チップが同じなのでランダム)' : '(チップが少ない方)'}`;
     top = `<div class="turnline">${firstInfo}</div><div class="turnline">${turnInfo}</div>
       <div class="turnline">自分の番に、持っているダイスを全部同時に振ります(あなた ${V.owned[me()].length}個 / 相手 ${V.owned[op()].length}個)</div>
@@ -2313,7 +2333,7 @@ function statusRows(s) {
   if (s.vuln) rows.push(['◎', `被ダメージ <b>+${s.vuln}</b>`, '次に受けるダメージが増える']);
   if (s.poison) rows.push(['☠', `毒 <b>${s.poison}</b>`, '自分の番の終わりに毎回ダメージ(防御で防げない)']);
   if (s.immovable) rows.push(['⚓', '移動不可', '相手の次の番まで、ダイスは動かされない']);
-  if (s.decoys?.length) rows.push(['🎲', `デコイ <b>${s.decoys.length}個</b>`, '一緒に振られる(全部の面が10ダメージ)']);
+  if (s.decoys?.length) rows.push(['🎲', `${names(s.decoys)}`, '次の自分の番だけ一緒に振られ、そのあと消える']);
   for (const o of s.out || []) rows.push([o.why === '麻痺' ? '⚡' : '➜', `${esc(DIE[o.id].name)} ${o.why}`, '次の番は振れない']);
   if (s.lent?.length) rows.push(['🧲', `${names(s.lent)} 奪われ中`, '相手がこの番に振り、そのあと戻る']);
   if (s.borrow?.length) rows.push(['🧲', `${names(s.borrow)} を借りている`, '次の自分の番に振る']);
@@ -2334,7 +2354,7 @@ function viewStatus(r) {
 function viewLog() {
   if (!PB.log.length) return '<p class="muted">まだ誰も振っていません</p>';
   return `<div class="log">${PB.log.map(({ role, round, st }) => {
-    const head = st.kind === 'poison' ? `ターン${round} ${who(role)}の番の終わり`
+    const head = st.kind === 'poison' || st.kind === 'fatigue' ? `ターン${round} ${who(role)}の番の終わり`
       : st.kind === 'none' ? `ターン${round} ${who(role)}の番`
       : `ターン${round} ${who(role)}: ${esc(DIE[st.id].name)} ${st.face}の目「${esc(faceShort(st.id, st.face))}」${st.kind === 'pre' ? '(番のはじめ)' : ''}`;
     return `<div class="le ${cls(role)}"><div class="h">${head}</div>${st.lines.map(fillNames).join('<br>')}</div>`;
