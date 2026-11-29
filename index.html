@@ -455,9 +455,13 @@ const DICE_POOL = [
   { id: 'fon',       name: 'フォン',   job: 'ガンナー',       f: { 1: [ATWO(20)], 2: [ATWO(30)], 3: [ATWO(40)], 4: [ATWO(50)], 5: [ATWO(60)], 6: [ATWO(70)] } },
 ];
 for (const d of DICE_POOL) d.img = `chars/${d.id}.webp`;
-// ロックが作るデコイのダイス(競りには出ない)。1人 DECOY_MAX 個まで。decoy1〜3 は decoy と同じ面を使う
-const DECOY_MAX = 3;
-const DECOY_DIE = { id: 'decoy', name: 'デコイ', job: 'ロックのデコイ', img: 'chars/rock.webp', f: { 1: [A(10)], 2: [A(10)], 3: [A(10)], 4: [A(10)], 5: [A(10)], 6: [A(10)] } };
+// ロックが作るデコイのダイス(競りには出ない)。自分のダイス(ロック以外)からランダムに1個を選んでコピーし、
+// 次の自分の番だけ一緒に振れて、その番の終わりに消える。id は decoy1, decoy2, …(バトルの中で作った順)。
+// 中身(どのダイスのコピーか)は simulate の中で DIE に登録する(2人とも同じ乱数なので同じになる)
+function makeDecoy(n, src) {
+  const d = DIE[src];
+  return DIE['decoy' + n] = { id: 'decoy' + n, name: `デコイ(${d.name})`, job: 'ロックのデコイ', img: d.img, decoyOf: src, f: JSON.parse(JSON.stringify(d.f)) };
+}
 // 番のはじめ(どのダイスの効果よりも前)にまとめて効く効果
 const PRE_OPS = ['reroll', 'rally'];
 
@@ -466,8 +470,7 @@ const MODES = {
   fuzake: { label: '開示なし(ふざけ版)', reveal: false },
 };
 const DIE = {};
-for (const d of [...DICE_POOL, DECOY_DIE]) DIE[d.id] = d;
-for (let i = 1; i <= DECOY_MAX; i++) DIE['decoy' + i] = { ...DECOY_DIE, id: 'decoy' + i, name: `デコイ${i}` };
+for (const d of DICE_POOL) DIE[d.id] = d;
 const isDecoy = id => /^decoy\d/.test(id);
 
 // 調整値。{ 'ダイスid~面~効果の番号~n': 90, 'rule~life': 10 } の形で定義テーブルの数値を上書きする
@@ -502,7 +505,6 @@ function tunedRule(tune) {
 }
 function applyTune(tune) {
   for (const id in BASE_F) DIE[id].f = tunedFaces(id, tune);
-  for (let i = 1; i <= DECOY_MAX; i++) DIE['decoy' + i].f = DIE.decoy.f;
   Object.assign(RULE, tunedRule(tune));
 }
 
@@ -513,10 +515,10 @@ const FX_TEXT = {
   rally: f => `この番の自分の攻撃すべて+${f.n}(先に効果を出すダイスにも効く)`,
   healper: f => `自分のダイス1個につき${f.n}回復`,
   guardper: f => `自分のダイス1個につき防御${f.n}`,
-  decoy: () => `デコイのダイスを1個増やす(全部の面が相手に10ダメージ、${DECOY_MAX}個まで)`,
+  decoy: () => '自分のダイス1個(ロック以外)をランダムにコピーしたデコイを出す(次の自分の番だけ一緒に振れて、そのあと消える)',
   kill: () => '相手が最後に落札したダイスを壊す(デコイがあればデコイから)',
   push: () => '相手のダイス1個を押し出す(次の番振れない)',
-  pull: () => '相手のダイス1個を引き寄せる(次の自分の番に自分が振る)',
+  pull: () => '相手のダイス1個を引き寄せる(次の自分の番に自分も振る。相手の番には相手も使える)',
   shift: () => '相手のダイス1個の、次に出る目を1つ下げる',
   paralyze: () => '相手のダイス1個を麻痺させる(次の番振れない)',
   immovable: () => '移動不可(相手の次の番まで、自分のダイスは動かされない)',
@@ -524,7 +526,7 @@ const FX_TEXT = {
   self: f => `自分に${f.n}ダメージ`,
   heal: f => `自分を${f.n}回復`,
   guard: f => `自分に防御${f.n}(次に受けるダメージを${f.n}減らす)`,
-  poison: f => `相手に毒${f.n}(相手の番の終わりに毎回${f.n}ダメージ)`,
+  poison: f => `相手に毒${f.n}(相手の番の終わりに毎回ダメージ。重ねがけできる)`,
   buff: f => `自分の次の攻撃+${f.n}`,
   weaken: f => `相手の次の攻撃-${f.n}`,
   vuln: f => `相手が次に受けるダメージ+${f.n}`,
@@ -538,7 +540,7 @@ const FX_SHORT = {
   rally: f => `全攻撃+${f.n}`,
   healper: f => `回復${f.n}×数`,
   guardper: f => `防御${f.n}×数`,
-  decoy: () => 'デコイ+1',
+  decoy: () => 'デコイ',
   kill: () => 'ダイス破壊',
   push: () => '押し出し',
   pull: () => '引き寄せ',
@@ -674,6 +676,7 @@ function simulate(owned, life, rng) {
   const turns = [];
   let result = null;
   const roll = () => 1 + Math.floor(rng() * FACES);
+  let decoySeq = 0;
 
   const snap = () => {
     const s = {};
@@ -724,11 +727,11 @@ function simulate(owned, life, rng) {
     const op = other(me), O = P[op];
     const label = { push: '押し出し', paralyze: '麻痺', pull: '引き寄せ', shift: '出目ずらし' }[kind];
     if (O.immovable && kind !== 'paralyze') { L.push(`${R(op)}のダイスは移動不可で動かなかった`); E(L, { t: 'resist', from: me, to: op }); return; }
-    const cands = kind === 'shift' ? movable(op).filter(id => !O.shift.includes(id)) : movable(op);
+    const cands = kind === 'shift' ? movable(op).filter(id => !O.shift.includes(id)) : kind === 'pull' ? movable(op).filter(id => !P[me].borrowNext.includes(id)) : movable(op);
     if (!cands.length) { L.push(`${label}できる${R(op)}のダイスがない`); E(L, { t: 'none', to: me }); return; }
     const id = cands[Math.floor(rng() * cands.length)];
     if (kind === 'push' || kind === 'paralyze') { O.out.push({ id, why: label }); L.push(`${R(op)}の${nm(id)}を${kind === 'push' ? '押し出した' : '麻痺させた'}(次の番振れない)`); }
-    else if (kind === 'pull') { O.lent.push(id); P[me].borrowNext.push(id); L.push(`${R(op)}の${nm(id)}を引き寄せた(次の番は${R(me)}が振る)`); }
+    else if (kind === 'pull') { P[me].borrowNext.push(id); L.push(`${R(op)}の${nm(id)}を引き寄せた(次の${R(me)}の番に${R(me)}も振る)`); }
     else { O.shift.push(id); L.push(`${R(op)}の${nm(id)}の次の出目を1つ下げる`); }
     E(L, { t: kind, from: me, to: op, id });
   };
@@ -762,7 +765,7 @@ function simulate(owned, life, rng) {
           M.guard = Math.max(M.guard, g); L.push((f.op === 'guardper' ? `ダイス${ctx.count}個×${f.n} → ` : '') + `${R(me)}に防御${M.guard}`); E(L, { t: 'guard', to: me });
           break;
         }
-        case 'poison': O.poison = Math.max(O.poison, f.n); L.push(`${R(op)}に毒${O.poison}`); E(L, { t: 'poison', from: me, to: op }); break;
+        case 'poison': O.poison += f.n; L.push(`${R(op)}に毒${f.n}` + (O.poison > f.n ? `(重なって毒${O.poison})` : '')); E(L, { t: 'poison', from: me, to: op }); break;
         case 'buff': M.buff = Math.max(M.buff, f.n); L.push(`${R(me)}の次の攻撃+${M.buff}`); E(L, { t: 'buff', to: me }); break;
         case 'weaken': O.weaken = Math.max(O.weaken, f.n); L.push(`${R(op)}の次の攻撃-${O.weaken}`); E(L, { t: 'weaken', from: me, to: op }); break;
         case 'vuln': O.vuln = Math.max(O.vuln, f.n); L.push(`${R(op)}が次に受けるダメージ+${O.vuln}`); E(L, { t: 'vuln', from: me, to: op }); break;
@@ -777,10 +780,11 @@ function simulate(owned, life, rng) {
           L.push('狙撃の構え(このダイスの攻撃が以後2倍)'); E(L, { t: 'stance', to: me });
           break;
         case 'decoy': {
-          // デコイの id は2人で共通の decoy1〜3(借りたロックで相手がデコイを作ることもあるため)
-          const k = [1, 2, 3].slice(0, DECOY_MAX).find(k => !M.decoys.includes('decoy' + k) && !O.decoys.includes('decoy' + k));
-          if (M.decoys.length >= DECOY_MAX || !k) { L.push(`デコイはもう置けない(${DECOY_MAX}個まで)`); E(L, { t: 'none', to: me }); break; }
-          M.decoys.push('decoy' + k); L.push(`デコイ${k}のダイスが増えた(次の番から一緒に振る)`); E(L, { t: 'decoy', to: me });
+          // コピー元: 自分が落札したダイスのうち、壊れていないロック以外(引き寄せたロックで作ったときも自分のダイスから)
+          const cands = owned[me].filter(x => x !== 'rock' && !M.broken.includes(x));
+          if (!cands.length) { L.push('コピーできる自分のダイスがない'); E(L, { t: 'none', to: me }); break; }
+          const src = cands[Math.floor(rng() * cands.length)], d = makeDecoy(++decoySeq, src);
+          M.decoys.push(d.id); L.push(`${nm(src)}をコピーしたデコイが現れた(次の自分の番だけ一緒に振る)`); E(L, { t: 'decoy', to: me, id: d.id });
           break;
         }
         case 'kill': {
@@ -808,6 +812,9 @@ function simulate(owned, life, rng) {
   for (let t = 0; t < TURN_LIMIT * 2; t++) {
     const me = t % 2 === 0 ? first : other(first), op = other(me), M = P[me];
     M.immovable = false; // 自分の番が来たら移動不可は切れる
+    const oldDecoys = [...M.decoys]; // この番に振れるデコイ(番の終わりに消える)
+    // 引き寄せたダイス: この番だけ相手から借りる(相手の番には相手が使える)
+    for (const id of M.borrow) if (!P[op].lent.includes(id)) P[op].lent.push(id);
     const alive = id => isDecoy(id) ? P.host.decoys.includes(id) || P.guest.decoys.includes(id) : !P[ownerOf(id)].broken.includes(id);
     const usable = id => alive(id) && !M.out.some(o => o.id === id);
     const ids = [...owned[me].filter(id => usable(id) && !M.lent.includes(id)), ...M.borrow.filter(usable), ...M.decoys.filter(usable)];
@@ -863,6 +870,7 @@ function simulate(owned, life, rng) {
     }
     // 番の終わりの後始末: 押し出し・麻痺・出目ずらしはこの番で終わり。借りていたダイスを返し、新しく引き寄せたものを次の番に回す
     M.out = []; M.shift = [];
+    M.decoys = M.decoys.filter(id => !oldDecoys.includes(id));
     for (const id of M.borrow) P[op].lent = P[op].lent.filter(x => x !== id);
     M.borrow = M.borrowNext; M.borrowNext = [];
   }
@@ -1223,7 +1231,7 @@ const DGL = (() => {
     const cache = {}; // ダイスid と面の効果ごとに作ったダイス(調整値で効果が変わったら作り直す)
     let items = [], raf = 0, cam = null, S = 100;
     function build(id, mine) {
-      const key = `${id}|${mine}|${JSON.stringify(DIE[id].f)}`;
+      const key = `${id}|${DIE[id].decoyOf || ''}|${mine}|${JSON.stringify(DIE[id].f)}`;
       if (cache[key]) return cache[key];
       const grp = new THREE.Group();
       grp.add(new THREE.Mesh(geo, FACE_OF_MAT.map(f => faceMat(f, id, mine))));
@@ -1426,7 +1434,7 @@ function fxBox(className, p) {
   document.body.appendChild(el); return el;
 }
 // カットイン・勝敗画面用の切り抜き絵(デコイなど無いものは普通の絵)
-const cutImg = id => DICE_POOL.some(d => d.id === id) ? `chars/cut/${id}.webp` : DIE[id].img;
+const cutImg = id => { const s = DIE[id]?.decoyOf || id; return DICE_POOL.some(d => d.id === s) ? `chars/cut/${s}.webp` : DIE[s].img; };
 // 炎(シノノメ)・闇の炎(ルマ)が上から降ってくる
 async function fxFireball(to, kind) {
   const p = seatPt(to), sx = p.x + (Math.random() - .5) * 140;
@@ -1642,7 +1650,7 @@ async function fxPlay(ev, apply, ctx = {}) {
       apply(); fxSeat(ev.to, 'hurt'); fxShake(10, 300); fxRing(ev.to, 'dmg'); fxPop(ev.to, `💥 ${DIE[ev.id].name}を破壊`, 'fire', 1200);
       play('hit', { gain: 0.9, rate: 0.6 });
       break;
-    case 'decoy': apply(); fxRing(ev.to, 'gold'); fxPop(ev.to, '🎲 デコイ+1', 'gold'); play('write', { gain: 0.6 }); break;
+    case 'decoy': apply(); fxRing(ev.to, 'gold'); fxPop(ev.to, `🎲 ${DIE[ev.id]?.name || 'デコイ'}`, 'gold'); play('write', { gain: 0.6 }); break;
     case 'rally': apply(); fxSparkle(ev.to, 'fire', '🔥', 8); fxSeat(ev.to, 'charge'); fxPop(ev.to, '全員の攻撃 強化!', 'fire'); play('turn', { gain: 0.5, rate: 1.3 }); break;
     case 'reroll': apply(); fxRing(ev.to, 'gold'); fxPop(ev.to, '🎲 振り直し', 'gold'); play('roll', { gain: 0.5 }); break;
     default: apply();
@@ -1968,7 +1976,7 @@ function viewRoom() {
 function dieKnown(id) {
   // 開示なしモードでは、競りが終わったダイスだけ面の効果が見える
   const V = S.V;
-  return isDecoy(id) || id === 'decoy' || V.reveal || !!V.sold[id] || (V.cur?.item === id && V.phase !== 'bid');
+  return isDecoy(id) || V.reveal || !!V.sold[id] || (V.cur?.item === id && V.phase !== 'bid');
 }
 function viewGame() {
   const V = S.V;
@@ -2194,7 +2202,7 @@ function statusRows(s) {
   if (s.immovable) rows.push(['⚓', '移動不可', '相手の次の番まで、ダイスは動かされない']);
   if (s.decoys?.length) rows.push(['🎲', `デコイ <b>${s.decoys.length}個</b>`, '一緒に振られる(全部の面が10ダメージ)']);
   for (const o of s.out || []) rows.push([o.why === '麻痺' ? '⚡' : '➜', `${esc(DIE[o.id].name)} ${o.why}`, '次の番は振れない']);
-  if (s.lent?.length) rows.push(['🧲', `${names(s.lent)} 奪われ中`, '相手が次の番に振り、そのあと戻る']);
+  if (s.lent?.length) rows.push(['🧲', `${names(s.lent)} 奪われ中`, '相手がこの番に振り、そのあと戻る']);
   if (s.borrow?.length) rows.push(['🧲', `${names(s.borrow)} を借りている`, '次の自分の番に振る']);
   if (s.shift?.length) rows.push(['↓', `${names(s.shift)} 出目ずらし`, '次に出る目が1つ下がる']);
   for (const id of s.stance || []) rows.push(['🎯', `${esc(DIE[id].name)} 狙撃の構え`, 'このダイスの攻撃が2倍']);
@@ -2274,7 +2282,7 @@ function renderDbg() {
     const chg = rule[key] !== RULE_BASE[key];
     return `<label class="prm ${chg ? 'chg' : ''}"><span>${esc(RULE_LABEL[key])}</span><input type="number" data-k="rule~${key}" value="${rule[key]}" min="1" step="1">${chg ? `<span class="was">元${RULE_BASE[key]}</span>` : ''}</label>`;
   }).join('');
-  const rows = [...DICE_POOL, DECOY_DIE].map(d => `<tr data-id="${d.id}"><td class="nm"><img class="av" src="${d.img}" alt=""> ${esc(d.name)}<small>${esc(d.job)}</small></td>
+  const rows = DICE_POOL.map(d => `<tr data-id="${d.id}"><td class="nm"><img class="av" src="${d.img}" alt=""> ${esc(d.name)}<small>${esc(d.job)}</small></td>
       <td class="pr">${dbgParams(d)}</td><td class="ds">${dbgDesc(d)}${d.passive ? `<br><span style="color:var(--gold)">${esc(d.passive)}</span>` : ''}</td></tr>`).join('');
   const n = Object.keys(localTune).length;
   dbgEl.innerHTML = `<div class="box">
