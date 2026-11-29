@@ -259,6 +259,41 @@ button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transit
 @keyframes seatGuard{0%,100%{box-shadow:none}30%{box-shadow:inset 0 0 40px rgba(140,200,255,.6),0 0 24px rgba(140,200,255,.6)}}
 @keyframes seatCharge{0%,100%{box-shadow:none}30%{box-shadow:inset 0 0 40px rgba(255,150,60,.6),0 0 24px rgba(255,150,60,.6)}}
 @keyframes seatTrip{0%,100%{transform:none}30%{transform:rotate(-3deg) translateY(4px)}60%{transform:rotate(2deg)}}
+/* 大ダメージ */
+.fx.num.big{font-size:56px} .fx.num.huge{font-size:76px;color:#ffd36a;-webkit-text-stroke:2px #b8382c;text-shadow:0 0 18px rgba(255,120,60,.9),0 4px 10px #000}
+.fx.pop.dark{color:#ff5a5a}
+.fxflash{position:fixed;inset:0;z-index:70;pointer-events:none}
+.fxvig{position:fixed;inset:0;z-index:57;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 40%,rgba(200,20,10,.55) 100%)}
+/* キャラのカットイン(斜めの帯) */
+.cutin{position:fixed;left:-10%;width:120%;top:46%;height:150px;z-index:65;transform:translateY(-50%) skewY(-7deg);overflow:hidden;pointer-events:none;
+  background:linear-gradient(90deg,rgba(0,0,0,.92),rgba(40,8,6,.92) 50%,rgba(0,0,0,.92));border-top:3px solid var(--gold-hi);border-bottom:3px solid var(--gold-hi);box-shadow:0 0 40px rgba(0,0,0,.8)}
+.cutin.me{background:linear-gradient(90deg,rgba(0,0,0,.92),rgba(60,45,10,.92) 50%,rgba(0,0,0,.92))}
+.cutin .lines{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 38px,rgba(255,255,255,.08) 38px 40px);animation:cutLines .25s linear infinite}
+@keyframes cutLines{to{transform:translateX(-80px)}}
+.cutin img{position:absolute;left:18%;top:62%;height:280px;transform:translateY(-50%) skewY(7deg);filter:drop-shadow(0 0 16px rgba(255,200,120,.6))}
+.cutin .tx{position:absolute;right:14%;top:50%;transform:translateY(-50%) skewY(7deg);text-align:right;white-space:nowrap}
+.cutin .tx small{display:block;font-size:14px;color:var(--sub);letter-spacing:.3em}
+.cutin .tx b{font-size:40px;color:var(--gold-hi);text-shadow:0 0 18px rgba(241,213,138,.6),0 3px 0 #000}
+@media (max-width:640px){ .cutin{height:120px} .cutin img{left:9%;height:210px} .cutin .tx{right:9%} .cutin .tx b{font-size:24px} .cutin .tx small{font-size:11px;letter-spacing:.15em} }
+/* 技ごとの演出 */
+.fxball{position:fixed;z-index:60;width:34px;height:34px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#fff 0 18%,#ffd36a 35%,#ff6a1a 60%,rgba(255,60,0,0) 75%);box-shadow:0 0 26px 10px rgba(255,110,30,.7)}
+.fxball.dark{background:radial-gradient(circle,#fff 0 14%,#e08aff 32%,#7a1ab8 60%,rgba(80,0,120,0) 75%);box-shadow:0 0 26px 10px rgba(170,60,255,.7)}
+.fxember{position:fixed;z-index:60;width:7px;height:7px;border-radius:50%;pointer-events:none;background:#ffb347;box-shadow:0 0 8px #ff6a1a}
+.fxember.dark{background:#d58aff;box-shadow:0 0 8px #8a2be2}
+.fxbolt{position:fixed;left:0;top:0;z-index:61;pointer-events:none;filter:drop-shadow(0 0 8px #9fd8ff) drop-shadow(0 0 18px #4aa8ff)}
+.fxdarkx{position:fixed;z-index:61;width:220px;height:14px;border-radius:7px;pointer-events:none;background:linear-gradient(90deg,transparent,#1a0000 15%,#ff2a2a 50%,#1a0000 85%,transparent);box-shadow:0 0 20px #ff0000}
+.fxpillar{position:fixed;z-index:56;width:120px;pointer-events:none;background:linear-gradient(0deg,rgba(139,224,168,0),rgba(139,224,168,.55) 30%,rgba(220,255,230,.85) 50%,rgba(139,224,168,.4) 80%,rgba(139,224,168,0));filter:blur(2px);border-radius:40px}
+.fxsmoke{position:fixed;z-index:60;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(170,90,255,.75),rgba(110,40,190,.35) 55%,transparent 72%);filter:blur(3px)}
+/* 決着 */
+.fxko{position:fixed;left:50%;top:44%;z-index:80;pointer-events:none;font-family:var(--num);font-size:clamp(72px,18vw,130px);color:#ffd36a;-webkit-text-stroke:3px #7a1a10;text-shadow:0 0 30px rgba(255,120,40,.9),0 6px 0 #000;white-space:nowrap}
+.winov{position:fixed;inset:0;z-index:82;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;cursor:pointer;background:radial-gradient(ellipse at 50% 55%,rgba(60,48,20,.82),rgba(0,0,0,.9) 75%)}
+.winov.lose{background:radial-gradient(ellipse at 50% 55%,rgba(60,22,18,.82),rgba(0,0,0,.9) 75%)}
+.winov .t{font-family:var(--num);font-size:clamp(44px,11vw,76px);color:var(--gold-hi);text-shadow:0 0 30px rgba(241,213,138,.7),0 4px 0 #000;line-height:1;white-space:nowrap}
+.winov.lose .t{color:var(--op);text-shadow:0 0 30px rgba(224,112,94,.6),0 4px 0 #000}
+.winov .s{font-size:16px;color:var(--text);letter-spacing:.2em;margin:8px 0 14px;text-align:center}
+.winov .row{display:flex;gap:4px;align-items:flex-end;justify-content:center;flex-wrap:wrap;max-width:min(760px,96vw)}
+.winov .row img{height:clamp(70px,14vw,120px);filter:drop-shadow(0 0 10px rgba(241,213,138,.5))}
+.winov .c{font-size:12px;color:var(--sub);margin-top:16px}
 .skillban .ln{transition:opacity .25s,transform .25s} .skillban .ln.pend{opacity:0;transform:translateY(6px)}
 .sefab{position:fixed;right:14px;bottom:14px;z-index:40;background:rgba(10,20,14,.85);font-size:12px;padding:7px 14px}
 /* 能力の調整パネル */
@@ -354,6 +389,10 @@ const SHOW_TIE_AMOUNT = true;  // 同額だったとき、再入札の前にそ�
 const ROLL_ANIM_MS = 900;      // ダイスが転がる演出の長さ(立体ダイスが使えないときの代わりの演出)
 const BANNER_MS = 800;         // ダイス1個分の演出が終わってから、効果と結果を見せておく時間
 const FX_GAP_MS = 520;         // 技の演出(攻撃1回・回復1回など)ごとの間隔
+const CUTIN_DMG = 100;         // ダイス1個で相手に与えるダメージの合計がこれ以上なら、キャラのカットインを出す(ダイス破壊も出す)
+const HEAVY_DMG = 80;          // 1回のダメージがこれ以上なら、当たった瞬間に少し止めて数字を大きく
+const CRIT_DMG = 150;          // 1回のダメージがこれ以上なら、白く光って強く揺らす
+const WIN_OVERLAY_MS = 5000;   // 勝敗の画面を出しておく時間
 const AUTO_ROLL_DELAY_MS = 700;
 const LOT_RESULT_MS = 2600;     // 競りの結果を見せてから次のダイスへ進むまでの時間
 
@@ -1343,22 +1382,174 @@ function fxSparkle(r, kind, ch, n = 7) {
       { duration: 800 + Math.random() * 300, delay: i * 50, easing: 'ease-out', fill: 'backwards' }).onfinish = () => el.remove();
   }
 }
-async function fxPlay(ev, apply) {
+// 画面全体を光らせる・揺らす
+function fxFlash(color, ms, peak = .85) {
+  const el = fxBox('fxflash'); el.style.background = color;
+  return el.animate([{ opacity: peak }, { opacity: 0 }], { duration: ms, easing: 'ease-out', fill: 'forwards' }).finished.then(() => el.remove());
+}
+function fxVignette() {
+  const el = fxBox('fxvig');
+  el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, fill: 'forwards' }).onfinish = () => el.remove();
+}
+function fxShake(px, ms) {
+  return $app.animate([0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ transform: i === 7 ? 'none' : `translate(${(Math.random() - .5) * 2 * px * (1 - i / 7)}px,${(Math.random() - .5) * 2 * px * (1 - i / 7)}px)` })), { duration: ms }).finished.catch(() => {});
+}
+function fxBox(className, p) {
+  const el = document.createElement('div'); el.className = className;
+  if (p) { el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; }
+  document.body.appendChild(el); return el;
+}
+// カットイン・勝敗画面用の切り抜き絵(デコイなど無いものは普通の絵)
+const cutImg = id => DICE_POOL.some(d => d.id === id) ? `chars/cut/${id}.webp` : DIE[id].img;
+// 炎(シノノメ)・闇の炎(ルマ)が上から降ってくる
+async function fxFireball(to, kind) {
+  const p = seatPt(to), sx = p.x + (Math.random() - .5) * 140;
+  const f = fxBox('fxball ' + kind, { x: sx - 120, y: -40 });
+  await f.animate([{ transform: 'translate(-50%,-50%) scale(.7)' }, { transform: `translate(calc(-50% + ${120 + (p.x - sx) * .6}px),calc(-50% + ${p.y + 40}px)) scale(1.1)` }], { duration: 300, easing: 'ease-in' }).finished;
+  f.remove();
+  for (let k = 0; k < 10; k++) {
+    const e = fxBox('fxember ' + kind, p), a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 60;
+    e.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * d}px),calc(-50% + ${Math.sin(a) * d - 20}px))`, opacity: 0 }], { duration: 600, easing: 'ease-out' }).onfinish = () => e.remove();
+  }
+  fxFlash(kind === 'dark' ? '#a050ff' : '#ff8a3a', 120, .22);
+}
+// 雷(インドラ)が上から落ちる
+function fxBolt(to) {
+  const p = seatPt(to), x1 = p.x + (Math.random() - .5) * 80;
+  let d = `M${x1},-10`;
+  for (let i = 1; i < 8; i++) d += ` L${x1 + (p.x - x1) * i / 8 + (Math.random() - .5) * 50},${p.y * i / 8}`;
+  d += ` L${p.x},${p.y}`;
+  const el = fxBox('fxbolt');
+  el.innerHTML = `<svg width="${innerWidth}" height="${innerHeight}"><path d="${d}" stroke="#7cc8ff" stroke-width="9" fill="none" opacity=".45"/><path d="${d}" stroke="#fff" stroke-width="4" fill="none"/></svg>`;
+  el.animate([{ opacity: 1 }, { opacity: .2, offset: .3 }, { opacity: 1, offset: .5 }, { opacity: 0 }], { duration: 360 }).onfinish = () => el.remove();
+  fxFlash('#cfe8ff', 160, .5);
+  fxShake(6, 200);
+}
+// 暗殺(ジェイ): 画面が暗くなって、黒と赤の十字の斬撃
+async function fxDarkX(to) {
+  const dim = fxBox('fxflash'); dim.style.background = '#000';
+  dim.animate([{ opacity: 0 }, { opacity: .65 }], { duration: 220, fill: 'forwards' });
+  await sleep(220);
+  const p = seatPt(to);
+  for (const rot of [-35, 35]) {
+    const x = fxBox('fxdarkx', p);
+    x.animate([{ transform: `translate(-50%,-50%) rotate(${rot}deg) scaleX(0)` }, { transform: `translate(-50%,-50%) rotate(${rot}deg) scaleX(1)`, offset: .2 }, { transform: `translate(-50%,-50%) rotate(${rot}deg) scaleX(1)`, opacity: 1, offset: .75 }, { transform: `translate(-50%,-50%) rotate(${rot}deg) scaleX(1)`, opacity: 0 }], { duration: 900, fill: 'forwards' }).onfinish = () => x.remove();
+    await sleep(160);
+  }
+  setTimeout(() => { dim.animate([{ opacity: .65 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = () => dim.remove(); }, 450);
+}
+// 回復: 光の柱と上がっていく粒
+function fxPillar(r) {
+  const p = seatPt(r);
+  const pl = fxBox('fxpillar', { x: p.x, y: -20 }); pl.style.height = (p.y + 100) + 'px';
+  pl.animate([{ transform: 'translateX(-50%) scaleX(0)', opacity: 0 }, { transform: 'translateX(-50%) scaleX(1)', opacity: 1, offset: .25 }, { transform: 'translateX(-50%) scaleX(.8)', opacity: 0 }], { duration: 1200, fill: 'forwards' }).onfinish = () => pl.remove();
+  fxSparkle(r, 'heal', '✦', 12);
+}
+// 毒: 紫の煙がわく
+function fxSmoke(r) {
+  const p = seatPt(r);
+  for (let i = 0; i < 9; i++) {
+    const sz = 40 + Math.random() * 50, e = fxBox('fxsmoke', { x: p.x + (Math.random() - .5) * 120, y: p.y + (Math.random() - .5) * 50 });
+    e.style.width = e.style.height = sz + 'px';
+    e.animate([{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .35 }, { transform: 'translate(-50%,calc(-50% - 40px)) scale(1.5)', opacity: 0 }], { duration: 1300, delay: i * 60, fill: 'backwards' }).onfinish = () => e.remove();
+  }
+}
+// 防御: 六角形の盾が広がる
+function fxHex(r) {
+  const hex = k => [0, 1, 2, 3, 4, 5].map(i => `${Math.cos(Math.PI / 3 * i - Math.PI / 2) * k},${Math.sin(Math.PI / 3 * i - Math.PI / 2) * k}`).join(' ');
+  fxOnce('hexs', seatPt(r), `<svg width="170" height="170" viewBox="-85 -85 170 170"><polygon points="${hex(75)}" fill="rgba(140,200,255,.18)" stroke="#bfe4ff" stroke-width="4"/><polygon points="${hex(55)}" fill="none" stroke="#8fd0ff" stroke-width="2" opacity=".7"/></svg>`,
+    [{ transform: 'translate(-50%,-50%) scale(.2) rotate(-60deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.1) rotate(0)', opacity: 1, offset: .35 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-50%) scale(1.2)', opacity: 0 }], 1300);
+}
+// 決着の一撃: 画面を暗くして、ゆっくり飛ばす
+async function fxFinalFly(from, to) {
+  const dim = fxBox('fxflash'); dim.style.background = '#000';
+  dim.animate([{ opacity: 0 }, { opacity: .45 }], { duration: 300, fill: 'forwards' });
+  const a = seatPt(from), b = seatPt(to);
+  const el = fxEl('fly power ' + cls(from), a);
+  await el.animate([{ transform: 'translate(-50%,-50%) scale(.6)' }, { transform: `translate(calc(-50% + ${(b.x - a.x) / 2}px),calc(-50% + ${(b.y - a.y) / 2 - 60}px)) scale(1.4)`, offset: .5 }, { transform: `translate(calc(-50% + ${b.x - a.x}px),calc(-50% + ${b.y - a.y}px)) scale(1.2)` }], { duration: 1300, easing: 'ease-in' }).finished;
+  el.remove(); dim.remove();
+}
+async function fxKO(r) {
+  fxFlash('#fff', 500, 1);
+  fxShake(20, 600);
+  document.getElementById('seat-' + cls(r))?.animate([{ filter: 'none' }, { filter: 'grayscale(1) brightness(.6)' }, { filter: 'grayscale(1) brightness(.6)', offset: .9 }, { filter: 'none' }], { duration: 2400 });
+  const ko = fxBox('fxko'); ko.textContent = 'K.O.';
+  await ko.animate([{ transform: 'translate(-50%,-50%) scale(3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.95)', opacity: 1, offset: .5 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 450, easing: 'ease-out', fill: 'forwards' }).finished;
+  await sleep(1100);
+  ko.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = () => ko.remove();
+}
+// キャラのカットイン(大技のとき)。見出しは面の効果の短い文
+async function fxCutin(role, st) {
+  const d = DIE[st.id];
+  const el = fxBox('cutin ' + cls(role));
+  el.innerHTML = `<div class="lines"></div><img src="${cutImg(st.id)}" alt=""><div class="tx"><small>${esc(d.name)} ・ ${st.face}の目</small><b>${esc(faceShort(st.id, st.face))}</b></div>`;
+  const im = el.querySelector('img'), tx = el.querySelector('.tx');
+  el.animate([{ clipPath: 'inset(50% 0 50% 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 160, fill: 'both', easing: 'ease-out' });
+  im.animate([{ transform: 'translate(-140%,-50%) skewY(7deg)' }, { transform: 'translate(0,-50%) skewY(7deg)', offset: .2 }, { transform: 'translate(20%,-50%) skewY(7deg)' }], { duration: 1100, easing: 'cubic-bezier(.1,.9,.3,1)', fill: 'both' });
+  tx.animate([{ transform: 'translate(120%,-50%) skewY(7deg)', opacity: 0 }, { transform: 'translate(0,-50%) skewY(7deg)', opacity: 1, offset: .22 }, { transform: 'translate(-12%,-50%) skewY(7deg)', opacity: 1 }], { duration: 1100, easing: 'cubic-bezier(.1,.9,.3,1)', fill: 'both' });
+  play('turn', { gain: 0.6, rate: 0.8 });
+  await sleep(1000);
+  await el.animate([{ clipPath: 'inset(0 0 0 0)', opacity: 1 }, { clipPath: 'inset(50% 0 50% 0)', opacity: .6 }], { duration: 180, fill: 'forwards' }).finished;
+  el.remove();
+}
+// このダイスで相手に与えるダメージの合計が大きいか(カットインを出すか決める)
+function bigStep(role, st) {
+  if (st.kind !== 'die' || !st.id || !DICE_POOL.some(d => d.id === st.id)) return false;
+  let n = 0;
+  for (const ev of st.ev) {
+    if (ev.t === 'kill') return true;
+    if (ev.t === 'hit' && ev.from === role && ev.to !== role && ev.src !== 'poison') n += ev.n;
+  }
+  return n >= CUTIN_DMG;
+}
+// 勝敗の画面(押すと閉じる。WIN_OVERLAY_MS で自動で消える)
+function showWinOverlay() {
+  const B = S.V.battle, w = B.result.winner;
+  const life = PB.snap || initSnap();
+  const el = fxBox('winov ' + (w && w !== me() ? 'lose' : ''));
+  const title = !w ? 'DRAW' : w === me() ? 'YOU WIN' : 'YOU LOSE';
+  const sub = !w ? '引き分け' : `${who(w)}の勝ち ・ 残りライフ ${Math.max(0, life[w].life)}`;
+  const ids = w ? S.V.owned[w] : [];
+  el.innerHTML = `<div class="t">${title}</div><div class="s">${sub}</div><div class="row">${ids.map(id => `<img src="${cutImg(id)}" alt="">`).join('')}</div><div class="c">タップで閉じる</div>`;
+  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: 'both' });
+  el.querySelector('.t').animate([{ letterSpacing: '.6em', opacity: 0 }, { letterSpacing: '.05em', opacity: 1 }], { duration: 700, fill: 'both', easing: 'ease-out' });
+  el.querySelectorAll('.row img').forEach((im, i) => im.animate([{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'translateY(-8px)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], { duration: 500, delay: 300 + i * 100, fill: 'both', easing: 'ease-out' }));
+  let gone = false;
+  const close = () => { if (gone) return; gone = true; el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = () => el.remove(); };
+  el.addEventListener('click', close);
+  setTimeout(close, WIN_OVERLAY_MS);
+}
+async function fxPlay(ev, apply, ctx = {}) {
   const side = ev.from ? cls(ev.from) : '';
   switch (ev.t) {
-    case 'hit':
-      if (ev.src === 'poison') { fxSparkle(ev.to, 'poison', '●', 8); await sleep(260); }
+    case 'hit': {
+      const foe = ev.from !== ev.to && ev.src !== 'poison', sid = ctx.id;
+      if (ev.src === 'poison') { fxSmoke(ev.to); await sleep(300); }
       else if (ev.from === ev.to) { fxRing(ev.to, 'self'); await sleep(160); }
+      else if (ctx.ko) await fxFinalFly(ev.from, ev.to);
+      else if (sid === 'shinonome') await fxFireball(ev.to, 'fire');
+      else if (sid === 'ruma') await fxFireball(ev.to, 'dark');
+      else if (sid === 'indra') fxBolt(ev.to);
+      else if (sid === 'jay' && ev.pierce) await fxDarkX(ev.to);
       else await fxFly(`${side} ${ev.pierce ? 'pierce' : ''} ${ev.power ? 'power' : ''}`, ev.from, ev.to);
+      // ダメージの大きさで3段階(大きいほど止まる・光る・揺れる)
+      const tier = !foe ? 1 : ev.n >= CRIT_DMG ? 3 : ev.n >= HEAVY_DMG ? 2 : 1;
       apply();
+      const big = tier > 1;
+      const slash = rot => fxOnce('slash', seatPt(ev.to), '', [{ transform: `translate(-50%,-50%) rotate(${rot}deg) scaleX(0) scaleY(${big ? 1.6 : 1})`, opacity: 1 }, { transform: `translate(-50%,-50%) rotate(${rot}deg) scaleX(${big ? 1.5 : 1}) scaleY(${big ? 1.6 : 1})`, opacity: 1, offset: .4 }, { transform: `translate(-50%,-50%) rotate(${rot}deg) scaleX(${big ? 1.5 : 1})`, opacity: 0 }], big ? 520 : 420);
+      if (ev.src !== 'poison') slash(-28);
+      if (tier === 3) { fxFlash('#fff', 260, .9); fxVignette(); setTimeout(() => slash(28), 60); }
+      if (big) await sleep(tier === 3 ? 220 : 90); // 当たった瞬間に少し止める
       fxSeat(ev.to, 'hurt');
-      if (ev.src !== 'poison') fxOnce('slash', seatPt(ev.to), '', [{ transform: 'translate(-50%,-50%) rotate(-28deg) scaleX(0)', opacity: 1 }, { transform: 'translate(-50%,-50%) rotate(-28deg) scaleX(1)', opacity: 1, offset: .4 }, { transform: 'translate(-50%,-50%) rotate(-28deg) scaleX(1)', opacity: 0 }], 420);
       fxRing(ev.to, ev.src || 'dmg');
       if (ev.pierce) fxPop(ev.to, '貫通!', 'pierce', 800);
       else if (ev.reduced) fxPop(ev.to, `🛡 -${ev.reduced}`, 'guard', 800);
-      fxNum(ev.to, '-' + ev.n, ev.src === 'poison' ? 'poison' : 'dmg');
-      play('hit', { gain: ev.to === me() ? 1 : 0.75 });
+      else if (tier === 3) fxPop(ev.to, '大ダメージ!', 'dark', 1100);
+      fxNum(ev.to, '-' + ev.n + (tier === 3 ? '!' : ''), (ev.src === 'poison' ? 'poison' : 'dmg') + (tier === 3 ? ' huge' : tier === 2 ? ' big' : ''));
+      play('hit', { gain: ev.to === me() ? 1 : 0.75, rate: tier === 3 ? 0.75 : tier === 2 ? 0.88 : 1 });
+      if (big) fxShake(tier === 3 ? 14 : 6, tier === 3 ? 520 : 320);
       break;
+    }
     case 'block':
       fxOnce('shield', seatPt(ev.to), '🛡', [{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-50%) scale(1.3)', opacity: 0 }], 1000);
       await fxFly(side, ev.from, ev.to);
@@ -1369,16 +1560,16 @@ async function fxPlay(ev, apply) {
       break;
     case 'heal':
       apply();
-      if (ev.n > 0) { fxSparkle(ev.to, 'heal', '✚', 9); fxSeat(ev.to, 'heal'); fxNum(ev.to, '+' + ev.n, 'heal'); play('heal', { gain: 0.7 }); }
+      if (ev.n > 0) { fxPillar(ev.to); fxSeat(ev.to, 'heal'); fxNum(ev.to, '+' + ev.n, 'heal'); play('heal', { gain: 0.7 }); }
       else fxPop(ev.to, '満タン', 'dim');
       break;
     case 'poison':
       await fxFly('poison', ev.from, ev.to, '●');
-      apply(); fxSparkle(ev.to, 'poison', '●', 6); fxRing(ev.to, 'poison'); fxPop(ev.to, '☠ 毒', 'poison');
+      apply(); fxSmoke(ev.to); fxRing(ev.to, 'poison'); fxPop(ev.to, '☠ 毒', 'poison');
       play('hit', { gain: 0.35, rate: 0.7 });
       break;
     case 'guard':
-      apply(); fxSeat(ev.to, 'guard'); fxRing(ev.to, 'guard'); fxPop(ev.to, '🛡 防御', 'guard');
+      apply(); fxSeat(ev.to, 'guard'); fxHex(ev.to); fxPop(ev.to, '🛡 防御', 'guard');
       play('barrier', { gain: 0.6 });
       break;
     case 'buff':
@@ -1421,8 +1612,8 @@ async function fxPlay(ev, apply) {
     case 'resist': await fxFly('weak', ev.from, ev.to, '➜'); apply(); fxRing(ev.to, 'guard'); fxPop(ev.to, '移動不可!', 'guard'); play('barrier', { gain: 0.5 }); break;
     case 'immovable': apply(); fxSeat(ev.to, 'guard'); fxPop(ev.to, '⚓ 移動不可', 'guard'); play('barrier', { gain: 0.4, rate: 0.8 }); break;
     case 'kill':
-      await fxFly('skullfly', ev.from, ev.to, '🗡');
-      apply(); fxSeat(ev.to, 'hurt'); fxRing(ev.to, 'dmg'); fxPop(ev.to, `💥 ${DIE[ev.id].name}を破壊`, 'fire', 1200);
+      await fxDarkX(ev.to);
+      apply(); fxSeat(ev.to, 'hurt'); fxShake(10, 300); fxRing(ev.to, 'dmg'); fxPop(ev.to, `💥 ${DIE[ev.id].name}を破壊`, 'fire', 1200);
       play('hit', { gain: 0.9, rate: 0.6 });
       break;
     case 'decoy': apply(); fxRing(ev.to, 'gold'); fxPop(ev.to, '🎲 デコイ+1', 'gold'); play('write', { gain: 0.6 }); break;
@@ -1430,12 +1621,14 @@ async function fxPlay(ev, apply) {
     case 'reroll': apply(); fxRing(ev.to, 'gold'); fxPop(ev.to, '🎲 振り直し', 'gold'); play('roll', { gain: 0.5 }); break;
     default: apply();
   }
+  // 決着の出来事のあとに K.O.
+  if (ctx.ko) { const down = ['host', 'guest'].filter(r => ev.life[r] <= 0); await sleep(150); await Promise.all(down.map(fxKO)); }
 }
 
 // ---------------- バトル演出の再生 ----------------
 // V.battle はすでに最後まで計算済み。押された手番の分だけ、順に演出して見せる。
 const PB = { key: null, shown: 0, busy: false, log: [], snap: null, rolls: null, life: null };
-function resetPlayback() { Object.assign(PB, { key: null, shown: 0, busy: false, log: [], snap: null, rolls: null, life: null }); }
+function resetPlayback() { Object.assign(PB, { key: null, shown: 0, busy: false, log: [], snap: null, rolls: null, life: null, cutPre: false }); }
 function syncPlayback() {
   const V = S.V; if (!V?.battle) return;
   const key = `${S.code}/${S.g}`;
@@ -1461,6 +1654,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function playTurn(t) {
   PB.busy = true;
   const key = PB.key, T = S.V.battle.turns[t];
+  const lastTurn = t === S.V.battle.turns.length - 1;
+  let koShown = false;
+  // カットイン・勝敗画面の絵を先に読んでおく
+  if (!PB.cutPre) { PB.cutPre = true; for (const r of ['host', 'guest']) for (const id of S.V.owned[r]) new Image().src = cutImg(id); }
   hideBanner();
   // 持っているダイスを全部同時に投げる
   PB.rolls = { role: T.role, list: T.rolls, i: null };
@@ -1476,13 +1673,16 @@ async function playTurn(t) {
     if (st.kind === 'die' || st.kind === 'pre') { PB.rolls.i = st.i; DGL?.focus(st.i); }
     else { PB.rolls.i = null; DGL?.focus(null); }
     const prev = PB.snap || initSnap();
+    if (bigStep(T.role, st)) { render(); await fxCutin(T.role, st); if (PB.key !== key) return; }
     showBanner(T.role, st);
     // 起きたことを1つずつ演出し、そのたびにライフを動かす(状態の欄は最後にまとめて更新)
     PB.life = { host: prev.host.life, guest: prev.guest.life };
     render();
     for (const ev of st.ev) {
       if (PB.key !== key) return;
-      await fxPlay(ev, () => { revealBanner(ev.li); PB.life = { ...ev.life }; render(); });
+      const ko = lastTurn && !koShown && (ev.life.host <= 0 || ev.life.guest <= 0);
+      if (ko) koShown = true;
+      await fxPlay(ev, () => { revealBanner(ev.li); PB.life = { ...ev.life }; render(); }, { id: st.id, ko });
       await sleep(FX_GAP_MS);
     }
     revealBanner(Infinity);
@@ -1499,6 +1699,7 @@ async function playTurn(t) {
   if (PB.shown >= S.V.battle.turns.length) {
     const w = S.V.battle.result.winner;
     setTimeout(() => play(w === me() ? 'win' : 'lose'), 300);
+    showWinOverlay();
   } else if (PB.shown >= S.V.rolled && S.V.battle.turns[PB.shown].role === me() && !S.autoRoll) play('turn', { gain: 0.6 });
   syncPlayback();
   scheduleAutoRoll();
