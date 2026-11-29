@@ -1167,24 +1167,48 @@ const DGL = (() => {
     };
     // 面を上に向けたあと、文字が手前から読める向きにそろえる(z軸まわりの補正)
     const SPIN = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: Math.PI };
-    // 面の絵: 上にキャラ名、真ん中に目、下にその面の効果(短い説明)
+    // 面の絵: トランプのように左上と右下(逆さ)に目、真ん中にキャラの絵、下にその面の効果(短い説明)
+    const FACE_PX = 512, faceImgs = {};
+    function faceImg(id) {
+      if (!faceImgs[id]) { const im = new Image(); im.src = cutImg(id); faceImgs[id] = im; }
+      return faceImgs[id];
+    }
     function faceMat(f, id, mine) {
-      const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      const W = FACE_PX, cv = document.createElement('canvas'); cv.width = cv.height = W;
       const x = cv.getContext('2d');
-      const g = x.createRadialGradient(90, 80, 20, 128, 128, 200); g.addColorStop(0, '#fffaf0'); g.addColorStop(1, '#e6dabd');
-      x.fillStyle = g; x.fillRect(0, 0, 256, 256);
-      x.strokeStyle = mine ? '#b89b52' : '#b0503f'; x.lineWidth = 10; x.strokeRect(5, 5, 246, 246);
-      x.textAlign = 'center'; x.textBaseline = 'middle';
+      const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+      const numColor = mine ? '#8a6a2a' : '#a0261c';
       const fit = (text, size, weight, maxW, family) => {
         x.font = `${weight} ${size}px ${family}`;
-        while (x.measureText(text).width > maxW && size > 14) { size -= 2; x.font = `${weight} ${size}px ${family}`; }
+        while (x.measureText(text).width > maxW && size > 24) { size -= 2; x.font = `${weight} ${size}px ${family}`; }
       };
-      x.fillStyle = '#5a4a2c'; fit(DIE[id].name, 30, 800, 220, '"Shippori Mincho B1", serif'); x.fillText(DIE[id].name, 128, 40);
-      x.fillStyle = mine ? '#8a6a2a' : '#a0261c'; x.font = '700 92px Cinzel, serif'; x.fillText(String(f), 128, 122);
-      const label = faceShort(id, f);
-      x.fillStyle = '#1d140a'; fit(label, 36, 800, 232, '"Shippori Mincho B1", serif'); x.fillText(label, 128, 204);
-      const t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
-      return new THREE.MeshStandardMaterial({ map: t, roughness: .45, metalness: 0 });
+      const draw = () => {
+        const g = x.createRadialGradient(180, 160, 40, 256, 256, 400); g.addColorStop(0, '#fffaf0'); g.addColorStop(1, '#e6dabd');
+        x.fillStyle = g; x.fillRect(0, 0, W, W);
+        x.strokeStyle = mine ? '#b89b52' : '#b0503f'; x.lineWidth = 20; x.strokeRect(10, 10, W - 20, W - 20);
+        // キャラの絵(枠の内側、効果の帯より上)
+        const im = faceImg(id);
+        if (im.complete && im.naturalWidth) {
+          const bx = 92, by = 28, bw = W - 184, bh = 306, k = Math.min(bw / im.naturalWidth, bh / im.naturalHeight);
+          const w = im.naturalWidth * k, h = im.naturalHeight * k;
+          x.drawImage(im, bx + (bw - w) / 2, by + bh - h, w, h);
+        }
+        // 角の目(右下は逆さ)
+        x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = numColor; x.font = '700 104px Cinzel, serif';
+        x.fillText(String(f), 62, 74);
+        x.save(); x.translate(W - 62, W - 74); x.rotate(Math.PI); x.fillText(String(f), 0, 0); x.restore();
+        // 効果の帯
+        x.fillStyle = 'rgba(255,250,236,.92)'; x.fillRect(20, 336, W - 40, 64);
+        x.strokeStyle = mine ? 'rgba(184,155,82,.6)' : 'rgba(176,80,63,.6)'; x.lineWidth = 3;
+        x.beginPath(); x.moveTo(20, 336); x.lineTo(W - 20, 336); x.moveTo(20, 400); x.lineTo(W - 20, 400); x.stroke();
+        const label = faceShort(id, f);
+        x.fillStyle = '#1d140a'; fit(label, 60, 800, W - 64, '"Shippori Mincho B1", serif'); x.fillText(label, W / 2, 369);
+        tex.needsUpdate = true;
+      };
+      draw();
+      const im = faceImg(id);
+      if (!im.complete) im.addEventListener('load', draw, { once: true });
+      return new THREE.MeshStandardMaterial({ map: tex, roughness: .45, metalness: 0 });
     }
     const R = new THREE.WebGLRenderer({ alpha: true, antialias: true });
     const cv = R.domElement; cv.id = 'stage'; document.body.appendChild(cv);
