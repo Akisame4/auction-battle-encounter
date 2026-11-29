@@ -181,6 +181,15 @@ button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transit
 .ab .d{font-size:11px;color:var(--sub);line-height:1.4}
 .ab .s{font-size:11px;color:var(--sub);text-align:right;white-space:nowrap;line-height:1.4}
 .ab.sold{opacity:.5}
+.ab.tap{cursor:pointer;border-radius:8px}
+.ab.tap:hover{background:rgba(241,213,138,.07)}
+.peek{position:fixed;inset:0;z-index:85;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:center;padding:16px}
+.peek[hidden]{display:none}
+.peek-in{width:min(320px,100%)}
+.peek .card.lot{width:100%}
+.peek .card .no{gap:8px}
+.ab.tap{-webkit-tap-highlight-color:transparent}
+.peek .lf{font-size:13px}
 .ab.now{background:rgba(241,213,138,.1);border-radius:8px}
 .ab.now .n{color:var(--gold-hi)}
 
@@ -1716,12 +1725,29 @@ function viewList() {
     if (s?.unsold) status = '流れた';
     else if (s) status = `<b class="${cls(s.winner)}">${who(s.winner)}</b><br>${s.price}枚${s.random ? '(ランダム)' : ''}`;
     else if (now) status = '<b style="color:var(--gold-hi)">競り中</b>';
-    return `<div class="ab ${s ? 'sold' : ''} ${now ? 'now' : ''}"><img class="av" src="${d.img}" alt="">
+    return `<div class="ab tap ${s ? 'sold' : ''} ${now ? 'now' : ''}" data-act="peek" data-id="${id}" role="button" tabindex="0" aria-label="${esc(d.name)}の能力を見る"><img class="av" src="${d.img}" alt="">
       <div><div class="n">${esc(d.name)} <small class="muted">${esc(d.job)}</small></div><div class="d">${dieKnown(id) ? esc(dieSummary(id)) : '効果は伏せられています'}</div></div>
       <div class="s">${status}</div></div>`;
   }).join('');
-  return `<h3>今回の${V.list.length}個 ・ ${V.history.length}/${V.list.length}</h3>${rows || '<p class="muted">抽選中…</p>'}`;
+  return `<h3>今回の${V.list.length}個 ・ ${V.history.length}/${V.list.length}</h3>${rows ? `<div class="muted" style="font-size:11px;margin:-4px 0 4px">タップで能力を表示</div>${rows}` : '<p class="muted">抽選中…</p>'}`;
 }
+// 一覧のダイスをタップしたときに出す能力のカード(画面のどこかを押すと閉じる)
+let peekEl = null;
+function showPeek(id) {
+  if (!DIE[id]) return;
+  if (!peekEl) {
+    peekEl = document.createElement('div');
+    peekEl.className = 'peek';
+    peekEl.addEventListener('click', hidePeek);
+    document.body.appendChild(peekEl);
+  }
+  const V = S.V, s = V?.sold?.[id];
+  const tag = s?.unsold ? '流れた' : s ? `${who(s.winner)}が${s.price}枚で落札` : V?.cur?.item === id ? '競り中' : 'まだ競られていない';
+  peekEl.innerHTML = `<div class="peek-in">${lotCard(id, tag)}<div class="muted center" style="font-size:12px;margin-top:10px">画面をタップで閉じる</div></div>`;
+  peekEl.hidden = false;
+}
+function hidePeek() { if (peekEl) peekEl.hidden = true; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePeek(); });
 // 一覧用の1行の要約(1〜6の面を短く)
 function dieSummary(id) { return [1, 2, 3, 4, 5, 6].map(f => `${f}:${faceShort(id, f)}`).join(' / '); }
 function viewLast() {
@@ -2013,7 +2039,8 @@ function dbgExport() {
 $app.addEventListener('click', e => {
   const t = e.target.closest('[data-act]'); if (!t) return;
   const act = t.dataset.act;
-  if (act === 'tune') { dbgOpen = true; renderDbg(); }
+  if (act === 'peek') showPeek(t.dataset.id);
+  else if (act === 'tune') { dbgOpen = true; renderDbg(); }
   else if (act === 'create') createRoom();
   else if (act === 'join') joinRoom(document.getElementById('codeInput').value.trim());
   else if (act === 'leave') leaveRoom();
