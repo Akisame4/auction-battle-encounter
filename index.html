@@ -401,7 +401,7 @@ button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transit
 const START_POINTS = 1000;     // 初期チップ
 const BID_MAX = 999;           // 入札の上限
 const DICE_COUNT = 10;         // 1ゲームで競りに出すダイスの数(24体から抽選)
-const LIFE_PER_CHIP = 1;       // バトルのライフ = 残りチップ×この数(調整パネルで変えられる)
+const LIFE_PER_CHIP = 5;       // バトルのライフ = 残りチップ×この数(調整パネルで変えられる)
 const FACES = 6;               // ダイスの面数
 const FATIGUE_START = 10;      // 長期戦: このターン数が過ぎたら、両者が自分の番の終わりに毎回ダメージ(防御で防げない)
 const FATIGUE_DMG = 50;        // 長期戦のダメージ。FATIGUE_STEP ターンごとにこの数だけ増える
@@ -462,8 +462,8 @@ const DICE_POOL = [
   { id: 'indra',     name: 'インドラ', job: '雷メイジ',       f: { 1: [A(30)], 2: [A(50)], 3: [A(50)], 4: [AALL(20)], 5: [AALL(30)], 6: [AALL(50)] } },
   { id: 'ruma',      name: 'ルマ',     job: 'デモニスト',     f: { 1: [SELF(60)], 2: [SELF(60)], 3: [AALL(20), SELF(40)], 4: [AALL(30), SELF(80)], 5: [AALL(40), SELF(120)], 6: [AALL(50), SELF(160)] } },
   { id: 'teruru',    name: 'テルル',   job: 'スナイパー',     f: { 1: [STANCE], 2: [STANCE], 3: [AS(20)], 4: [AS(40)], 5: [AS(60)], 6: [AS(80)] } },
-  { id: 'cocon',     name: 'ココン',   job: 'シャーマン',     f: { 1: [A(20)], 2: [A(20)], 3: [HEALPER(5)], 4: [HEALPER(5)], 5: [HEALPER(10)], 6: [HEALPER(10)] } },
-  { id: 'yue',       name: 'ユエ',     job: 'セージ',         f: { 1: [A(20)], 2: [A(20)], 3: [HEAL(40)], 4: [HEAL(60)], 5: [HEAL(60)], 6: [HEAL(80)] } },
+  { id: 'cocon',     name: 'ココン',   job: 'シャーマン',     f: { 1: [A(20)], 2: [A(20)], 3: [HEALPER(10)], 4: [HEALPER(10)], 5: [HEALPER(20)], 6: [HEALPER(25)] } },
+  { id: 'yue',       name: 'ユエ',     job: 'セージ',         f: { 1: [A(20)], 2: [A(20)], 3: [HEAL(60)], 4: [HEAL(80)], 5: [HEAL(80)], 6: [HEAL(100)] } },
   { id: 'cafe',      name: 'カフェ',   job: 'ダンサー',       f: { 1: [A(40)], 2: [A(60)], 3: [HEAL(40)], 4: [GUARD(40)], 5: [HEAL(60)], 6: [REROLL] } },
   { id: 'kashu',     name: 'カシュー', job: 'バード',         f: { 1: [A(20)], 2: [A(20)], 3: [RALLY(10)], 4: [RALLY(10)], 5: [RALLY(20)], 6: [RALLY(20)] } },
   { id: 'moni',      name: 'モニ',     job: 'トリックスター', f: { 1: [A(20), PUSH], 2: [A(20), PUSH], 3: [ATWO(10), PUSH], 4: [A(20), PULL], 5: [A(20), PULL], 6: [ATWO(10), PULL] } },
