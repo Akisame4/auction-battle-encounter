@@ -1864,37 +1864,53 @@ function play(name, { rate = 1, gain = 1 } = {}) {
   src.buffer = SE.buf[name]; src.playbackRate.value = rate; g.gain.value = gain * 0.8 * VOL.se;
   src.connect(g).connect(SE.ctx.destination); src.start();
 }
-// ---------------- BGM(バトル中だけ流す) ----------------
-// 音源: たつろー・Tスタ 様「Hypnotic Poison」 https://t-studio.booth.pm/items/6593045
-const BGM_SRC = 'BGM/Hypnotic_Poison/Hypnotic_Poison_loop.mp3';
+// ---------------- BGM(オークション中とバトル中で曲を変える) ----------------
+// 音源: たつろー・Tスタ 様(https://t-studio.booth.pm/)
+const BGM_TRACKS = {
+  auction: { src: 'BGM/second_dealing_intro.mp3', title: 'Second Dealing', url: 'https://t-studio.booth.pm/items/6501685' },
+  battle: { src: 'BGM/Hypnotic_Poison/Hypnotic_Poison_loop.mp3', title: 'Hypnotic Poison', url: 'https://t-studio.booth.pm/items/6593045' },
+};
 const BGM_VOL = 0.5;    // 音量つまみが最大のときの大きさ(つまみの初期値70%で 0.35)
-const BGM_FADE = 1.2;   // 止めるときのフェードアウト(秒)
-const BGM = { buf: null, loading: false, src: null, gain: null };
-function bgmWanted() {
-  if (SE.muted || !VOL.bgm || document.hidden || S.screen !== 'game') return false;
+const BGM_FADE = 1.2;   // 止める・曲を切り替えるときのフェードアウト(秒)
+const BGM = { buf: {}, loading: {}, src: null, gain: null, track: null };
+// いま流すべき曲(なければ null)。音の設定とは関係なく、画面の状態だけで決める(クレジット表示にも使う)
+function bgmTrack() {
+  if (S.screen !== 'game') return null;
   const V = S.V, B = V?.battle;
-  if (!B || (V.phase !== 'battle' && V.phase !== 'result')) return false;
-  return !(PB.shown >= B.turns.length && !PB.busy); // 決着を見せ終わったら止める
+  if (!V) return null;
+  if (!B) return 'auction'; // 競り・次のダイスの準備・バトルの準備
+  if (V.phase !== 'battle' && V.phase !== 'result') return null;
+  return PB.shown >= B.turns.length && !PB.busy ? null : 'battle'; // 決着を見せ終わったら止める
+}
+function bgmStop() {
+  if (!BGM.src) return;
+  const { src, gain } = BGM, t = SE.ctx.currentTime;
+  gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0, t + BGM_FADE);
+  src.stop(t + BGM_FADE + 0.05);
+  Object.assign(BGM, { src: null, gain: null, track: null });
 }
 function bgmSync() {
-  const want = bgmWanted();
-  if (want && !BGM.src) {
-    if (!SE.ctx) return;
-    if (!BGM.buf) {
-      if (!BGM.loading) { BGM.loading = true; fetch(BGM_SRC).then(r => r.arrayBuffer()).then(b => SE.ctx.decodeAudioData(b)).then(buf => { BGM.buf = buf; bgmSync(); }).catch(() => {}).finally(() => { BGM.loading = false; }); }
-      return;
+  const want = SE.muted || !VOL.bgm || document.hidden ? null : bgmTrack();
+  if (BGM.track === want) return;
+  if (!SE.ctx) return;
+  bgmStop();
+  if (!want) return;
+  if (!BGM.buf[want]) {
+    if (!BGM.loading[want]) {
+      BGM.loading[want] = true;
+      fetch(BGM_TRACKS[want].src).then(r => r.arrayBuffer()).then(b => SE.ctx.decodeAudioData(b)).then(buf => { BGM.buf[want] = buf; bgmSync(); }).catch(() => {}).finally(() => { BGM.loading[want] = false; });
     }
-    const src = SE.ctx.createBufferSource(), g = SE.ctx.createGain(), t = SE.ctx.currentTime;
-    src.buffer = BGM.buf; src.loop = true;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(BGM_VOL * VOL.bgm, t + 0.8);
-    src.connect(g).connect(SE.ctx.destination); src.start();
-    Object.assign(BGM, { src, gain: g });
-  } else if (!want && BGM.src) {
-    const { src, gain } = BGM, t = SE.ctx.currentTime;
-    gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0, t + BGM_FADE);
-    src.stop(t + BGM_FADE + 0.05);
-    Object.assign(BGM, { src: null, gain: null });
+    return;
   }
+  const src = SE.ctx.createBufferSource(), g = SE.ctx.createGain(), t = SE.ctx.currentTime;
+  src.buffer = BGM.buf[want]; src.loop = true;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(BGM_VOL * VOL.bgm, t + 0.8);
+  src.connect(g).connect(SE.ctx.destination); src.start();
+  Object.assign(BGM, { src, gain: g, track: want });
+}
+function bgmCredit() {
+  const k = bgmTrack() || (S.V?.battle ? 'battle' : 'auction'), t = BGM_TRACKS[k];
+  return `<div class="bgmcredit">♪ BGM「${t.title}」 by <a href="${t.url}" target="_blank" rel="noopener">たつろー・Tスタ</a> 様</div>`;
 }
 document.addEventListener('visibilitychange', bgmSync);
 document.addEventListener('pointerdown', seUnlock, true);
@@ -2086,6 +2102,7 @@ function viewGame() {
       <div class="table">${viewStage()}</div>
       <div class="panel">${viewDice()}</div>
       ${inBattle ? `<div class="panel"><h3>バトルログ</h3>${viewLog()}</div>` : ''}
+      ${bgmCredit()}
     </div>
     <div class="a-list panel">${viewList()}</div>
     <div class="a-last">${viewLast()}</div>
@@ -2283,8 +2300,7 @@ function viewBattle() {
       <label class="toggle" style="margin-top:10px"><input type="checkbox" id="autoRoll" ${S.autoRoll ? 'checked' : ''}> 自分の番は自動で振る</label>`;
   }
   return `<div class="tbl-head"><span>BATTLE</span><span>${shownAll && V.phase === 'result' ? 'GAME OVER' : ''}</span></div>
-    <div class="arena">${top}</div>
-    <div class="bgmcredit">♪ BGM「Hypnotic Poison」 by <a href="https://t-studio.booth.pm/items/6593045" target="_blank" rel="noopener">たつろー・Tスタ</a> 様</div>`;
+    <div class="arena">${top}</div>`;
 }
 // 2人の状態(毒・死の宣告は重なった分を1つずつ並べる)
 function statusRows(s) {
