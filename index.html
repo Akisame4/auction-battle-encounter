@@ -303,6 +303,12 @@ button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transit
 .skillban .ln{transition:opacity .25s,transform .25s} .skillban .ln.pend{opacity:0;transform:translateY(6px)}
 .bgmcredit{text-align:center;font-size:11px;color:var(--sub);margin-top:10px;letter-spacing:.05em}
 .bgmcredit a{color:var(--sub)}
+.sndpanel{position:fixed;right:14px;bottom:56px;z-index:41;background:#0c1610;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:10px;min-width:240px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.sndpanel[hidden]{display:none}
+.sndpanel label{display:flex;align-items:center;gap:10px;font-size:13px}
+.sndpanel label span{width:48px;color:var(--sub)}
+.sndpanel input[type=range]{flex:1;accent-color:var(--gold-hi)}
+.sndpanel b{width:32px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
 .sefab{position:fixed;right:14px;bottom:14px;z-index:40;background:rgba(10,20,14,.85);font-size:12px;padding:7px 14px}
 /* 能力の調整パネル */
 .dbg{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-start;padding:24px 12px;overflow:auto}
@@ -380,7 +386,12 @@ button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transit
 </head>
 <body>
 <div class="wrap" id="app"></div>
-<button id="muteBtn" class="ghost sefab" type="button">🔊 音あり</button>
+<button id="muteBtn" class="ghost sefab" type="button" aria-expanded="false">🔊 音あり</button>
+<div id="sndPanel" class="sndpanel" hidden>
+  <label><span>BGM</span><input type="range" id="volBgm" min="0" max="100" step="5"><b id="volBgmV"></b></label>
+  <label><span>効果音</span><input type="range" id="volSe" min="0" max="100" step="5"><b id="volSeV"></b></label>
+  <label class="toggle"><input type="checkbox" id="muteChk"> 音を全部消す</label>
+</div>
 <div id="dbg" class="dbg" hidden></div>
 
 <script type="module">
@@ -1836,6 +1847,9 @@ function scheduleAutoRoll() {
 const SE_NAMES = ['chip', 'bet', 'reveal', 'lot', 'write', 'roll', 'hit', 'heal', 'barrier', 'turn', 'win', 'lose'];
 const MUTE_KEY = 'diceauction_mute_v1';
 const SE = { ctx: null, buf: {}, muted: lsGet(MUTE_KEY) === '1' };
+// 音量(0〜1)。BGM と効果音を別々に。このブラウザに保存する
+const VOL_KEY = 'diceauction_vol_v1';
+const VOL = (() => { try { const v = JSON.parse(lsGet(VOL_KEY) || '{}'); return { bgm: v.bgm ?? 0.7, se: v.se ?? 1 }; } catch { return { bgm: 0.7, se: 1 }; } })();
 function seUnlock() {
   if (SE.ctx) { if (SE.ctx.state === 'suspended') SE.ctx.resume(); return; }
   try { SE.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
@@ -1845,19 +1859,19 @@ function seUnlock() {
   }
 }
 function play(name, { rate = 1, gain = 1 } = {}) {
-  if (SE.muted || !SE.ctx || !SE.buf[name] || document.hidden) return;
+  if (SE.muted || !VOL.se || !SE.ctx || !SE.buf[name] || document.hidden) return;
   const src = SE.ctx.createBufferSource(), g = SE.ctx.createGain();
-  src.buffer = SE.buf[name]; src.playbackRate.value = rate; g.gain.value = gain * 0.8;
+  src.buffer = SE.buf[name]; src.playbackRate.value = rate; g.gain.value = gain * 0.8 * VOL.se;
   src.connect(g).connect(SE.ctx.destination); src.start();
 }
 // ---------------- BGM(バトル中だけ流す) ----------------
 // 音源: たつろー・Tスタ 様「Hypnotic Poison」 https://t-studio.booth.pm/items/6593045
 const BGM_SRC = 'BGM/Hypnotic_Poison/Hypnotic_Poison_loop.mp3';
-const BGM_VOL = 0.35;   // 効果音より小さめ
+const BGM_VOL = 0.5;    // 音量つまみが最大のときの大きさ(つまみの初期値70%で 0.35)
 const BGM_FADE = 1.2;   // 止めるときのフェードアウト(秒)
 const BGM = { buf: null, loading: false, src: null, gain: null };
 function bgmWanted() {
-  if (SE.muted || document.hidden || S.screen !== 'game') return false;
+  if (SE.muted || !VOL.bgm || document.hidden || S.screen !== 'game') return false;
   const V = S.V, B = V?.battle;
   if (!B || (V.phase !== 'battle' && V.phase !== 'result')) return false;
   return !(PB.shown >= B.turns.length && !PB.busy); // 決着を見せ終わったら止める
@@ -1872,7 +1886,7 @@ function bgmSync() {
     }
     const src = SE.ctx.createBufferSource(), g = SE.ctx.createGain(), t = SE.ctx.currentTime;
     src.buffer = BGM.buf; src.loop = true;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(BGM_VOL, t + 0.8);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(BGM_VOL * VOL.bgm, t + 0.8);
     src.connect(g).connect(SE.ctx.destination); src.start();
     Object.assign(BGM, { src, gain: g });
   } else if (!want && BGM.src) {
@@ -1887,7 +1901,7 @@ document.addEventListener('pointerdown', seUnlock, true);
 document.addEventListener('keydown', seUnlock, true);
 function renderMute() {
   const b = document.getElementById('muteBtn');
-  if (b) { b.textContent = SE.muted ? '🔇 音なし' : '🔊 音あり'; b.setAttribute('aria-pressed', String(SE.muted)); }
+  if (b) b.textContent = SE.muted ? '🔇 音なし' : '🔊 音量';
 }
 // 状態の変化を見て鳴らす(途中から入ったときは、過去の出来事では鳴らさない)
 const SW = { key: null };
@@ -2458,9 +2472,35 @@ $app.addEventListener('keydown', e => {
   if (e.target.id === 'codeInput') joinRoom(e.target.value.trim());
 });
 
-document.getElementById('muteBtn').addEventListener('click', () => {
-  SE.muted = !SE.muted; lsSet(MUTE_KEY, SE.muted ? '1' : null); renderMute(); bgmSync();
-  if (!SE.muted) { seUnlock(); setTimeout(() => play('chip'), 60); }
+// 音の設定(右下のボタンで開く)
+const sndPanel = document.getElementById('sndPanel'), muteBtn = document.getElementById('muteBtn');
+function renderVol() {
+  for (const k of ['bgm', 'se']) {
+    const id = k === 'bgm' ? 'volBgm' : 'volSe';
+    document.getElementById(id).value = Math.round(VOL[k] * 100);
+    document.getElementById(id + 'V').textContent = Math.round(VOL[k] * 100) + '%';
+  }
+  document.getElementById('muteChk').checked = SE.muted;
+}
+muteBtn.addEventListener('click', e => {
+  e.stopPropagation(); seUnlock();
+  sndPanel.hidden = !sndPanel.hidden; muteBtn.setAttribute('aria-expanded', String(!sndPanel.hidden)); renderVol();
+});
+document.addEventListener('pointerdown', e => { if (!sndPanel.hidden && !sndPanel.contains(e.target) && e.target !== muteBtn) { sndPanel.hidden = true; muteBtn.setAttribute('aria-expanded', 'false'); } });
+let seTestAt = 0;
+sndPanel.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'muteChk') {
+    SE.muted = t.checked; lsSet(MUTE_KEY, SE.muted ? '1' : null); renderMute();
+    if (!SE.muted) setTimeout(() => play('chip'), 60);
+  } else if (t.id === 'volBgm' || t.id === 'volSe') {
+    const k = t.id === 'volBgm' ? 'bgm' : 'se';
+    VOL[k] = Number(t.value) / 100; lsSet(VOL_KEY, JSON.stringify(VOL));
+    if (k === 'bgm' && BGM.gain) BGM.gain.gain.setTargetAtTime(BGM_VOL * VOL.bgm, SE.ctx.currentTime, 0.05);
+    // 効果音は動かしたときに試しに鳴らす(鳴らしすぎないよう間を空ける)
+    if (k === 'se' && performance.now() - seTestAt > 250) { seTestAt = performance.now(); play('chip'); }
+  }
+  renderVol(); bgmSync();
 });
 renderMute();
 render();
