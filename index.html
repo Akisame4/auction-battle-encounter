@@ -542,7 +542,7 @@ const FX_TEXT = {
   reroll: () => 'この番に一番小さい目が出たほかの自分のダイスを振り直す',
   self: f => `自分に${f.n}ダメージ`,
   heal: f => `自分を${f.n}回復`,
-  guard: f => `自分に防御${f.n}(次に受けるダメージを${f.n}減らす)`,
+  guard: f => `自分に防御${f.n}(次に受けるダメージを減らす。重ねがけできる)`,
   poison: f => `相手に毒${f.n}(相手の番の終わりに毎回ダメージ。重ねがけできる)`,
   buff: f => `自分の次の攻撃+${f.n}`,
   weaken: f => `相手の次の攻撃-${f.n}`,
@@ -779,7 +779,7 @@ function simulate(owned, life, rng) {
         }
         case 'guard': case 'guardper': {
           const g = f.op === 'guardper' ? f.n * ctx.count : f.n;
-          M.guard = Math.max(M.guard, g); L.push((f.op === 'guardper' ? `ダイス${ctx.count}個×${f.n} → ` : '') + `${R(me)}に防御${M.guard}`); E(L, { t: 'guard', to: me });
+          M.guard += g; L.push((f.op === 'guardper' ? `ダイス${ctx.count}個×${f.n} → ` : '') + `${R(me)}に防御${g}` + (M.guard > g ? `(重なって防御${M.guard})` : '')); E(L, { t: 'guard', to: me });
           break;
         }
         case 'poison': O.poison += f.n; L.push(`${R(op)}に毒${f.n}` + (O.poison > f.n ? `(重なって毒${O.poison})` : '')); E(L, { t: 'poison', from: me, to: op }); break;
