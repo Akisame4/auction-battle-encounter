@@ -426,12 +426,12 @@ const SELF = n => ({ op: 'self', n }), HEAL = n => ({ op: 'heal', n }), GUARD = 
 const POISON = n => ({ op: 'poison', n }), WEAK = n => ({ op: 'weaken', n }), VULN = n => ({ op: 'vuln', n });
 const RALLY = n => ({ op: 'rally', n }), HEALPER = n => ({ op: 'healper', n }), GUARDPER = n => ({ op: 'guardper', n });
 const MISS = { op: 'miss' }, UNGUARD = { op: 'unguard' }, BREAK = { op: 'break' }, STANCE = { op: 'stance' }, DECOY = { op: 'decoy' }, KILL = { op: 'kill' };
-const PUSH1 = { op: 'push', first: true }, PUSH = { op: 'push' }, PULL = { op: 'pull' }, SHIFT = { op: 'shift' }, PARALYZE = { op: 'paralyze' };
+const PUSH = { op: 'push' }, PULL = { op: 'pull' }, SHIFT = { op: 'shift' }, PARALYZE = { op: 'paralyze' };
 const IMMOVABLE = { op: 'immovable' }, REROLL = { op: 'reroll' };
 const DICE_POOL = [
   { id: 'olive',     name: 'オリーブ', job: 'ファイター',     f: { 1: [MISS], 2: [MISS], 3: [A(80)], 4: [A(80)], 5: [A(120)], 6: [A(120)] } },
   { id: 'fang',      name: 'ファング', job: 'バーサーカー',   f: { 1: [MISS], 2: [A(60), SELF(20)], 3: [A(80), SELF(20)], 4: [A(100), SELF(40)], 5: [A(120), SELF(60)], 6: [A(140), SELF(80)] } },
-  { id: 'chilchil',  name: 'チルチル', job: 'グラップラー',   f: { 1: [A(40)], 2: [A(40), PUSH1], 3: [A(60)], 4: [A(60), PUSH1], 5: [A(80)], 6: [A(80), PUSH1] } },
+  { id: 'chilchil',  name: 'チルチル', job: 'グラップラー',   f: { 1: [A(40)], 2: [A(40), PUSH], 3: [A(60)], 4: [A(60), PUSH], 5: [A(80)], 6: [A(80), PUSH] } },
   { id: 'godo',      name: 'ゴドー',   job: 'ソルジャー',     f: { 1: [A(20)], 2: [A(40), IMMOVABLE], 3: [A(40)], 4: [A(60), IMMOVABLE], 5: [A(60)], 6: [A(80), IMMOVABLE] } },
   { id: 'lunaluna',  name: 'ルナルナ', job: 'ウォリアー',     f: { 1: [A(20)], 2: [A(20), GUARD(20)], 3: [A(40)], 4: [A(40), GUARD(20)], 5: [A(60)], 6: [A(60), GUARD(20)] } },
   { id: 'dragon',    name: 'ドラゴン', job: 'ブラッドナイト', f: { 1: [A(20), HEAL(20)], 2: [A(20), HEAL(20)], 3: [A(20), HEAL(20)], 4: [A(40), HEAL(20)], 5: [A(40), HEAL(20)], 6: [A(60), HEAL(20)] } },
@@ -515,7 +515,7 @@ const FX_TEXT = {
   guardper: f => `自分のダイス1個につき防御${f.n}`,
   decoy: () => `デコイのダイスを1個増やす(全部の面が相手に10ダメージ、${DECOY_MAX}個まで)`,
   kill: () => '相手が最後に落札したダイスを壊す(デコイがあればデコイから)',
-  push: f => f.first ? '相手が最初に落札したダイスを押し出す(次の番振れない)' : '相手のダイス1個を押し出す(次の番振れない)',
+  push: () => '相手のダイス1個を押し出す(次の番振れない)',
   pull: () => '相手のダイス1個を引き寄せる(次の自分の番に自分が振る)',
   shift: () => '相手のダイス1個の、次に出る目を1つ下げる',
   paralyze: () => '相手のダイス1個を麻痺させる(次の番振れない)',
@@ -720,13 +720,13 @@ function simulate(owned, life, rng) {
     E(L, n === 0 && reduced ? { t: 'block', from: me, to: t, reduced } : { t: 'hit', from: me, to: t, n, reduced, pierce: !!f.pierce, power: n > f.n });
   };
   // 相手のダイスを動かす(押し出し・麻痺・引き寄せ・出目ずらし)。移動不可なら動かない
-  const move = (me, kind, L, pickFirst) => {
+  const move = (me, kind, L) => {
     const op = other(me), O = P[op];
     const label = { push: '押し出し', paralyze: '麻痺', pull: '引き寄せ', shift: '出目ずらし' }[kind];
     if (O.immovable && kind !== 'paralyze') { L.push(`${R(op)}のダイスは移動不可で動かなかった`); E(L, { t: 'resist', from: me, to: op }); return; }
     const cands = kind === 'shift' ? movable(op).filter(id => !O.shift.includes(id)) : movable(op);
     if (!cands.length) { L.push(`${label}できる${R(op)}のダイスがない`); E(L, { t: 'none', to: me }); return; }
-    const id = pickFirst ? cands[0] : cands[Math.floor(rng() * cands.length)];
+    const id = cands[Math.floor(rng() * cands.length)];
     if (kind === 'push' || kind === 'paralyze') { O.out.push({ id, why: label }); L.push(`${R(op)}の${nm(id)}を${kind === 'push' ? '押し出した' : '麻痺させた'}(次の番振れない)`); }
     else if (kind === 'pull') { O.lent.push(id); P[me].borrowNext.push(id); L.push(`${R(op)}の${nm(id)}を引き寄せた(次の番は${R(me)}が振る)`); }
     else { O.shift.push(id); L.push(`${R(op)}の${nm(id)}の次の出目を1つ下げる`); }
@@ -794,7 +794,7 @@ function simulate(owned, life, rng) {
           else { L.push(`${R(op)}に壊せるダイスがない`); E(L, { t: 'none', to: me }); }
           break;
         }
-        case 'push': move(me, 'push', L, f.first); break;
+        case 'push': move(me, 'push', L); break;
         case 'paralyze': move(me, 'paralyze', L, false); break;
         case 'pull': move(me, 'pull', L, false); break;
         case 'shift': move(me, 'shift', L, false); break;
