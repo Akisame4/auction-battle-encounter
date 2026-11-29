@@ -530,7 +530,7 @@ function applyTune(tune) {
 
 // 説明文(長い方は一覧・技名の札、短い方はダイスの面と小さな表示)
 const FX_TEXT = {
-  dmg: f => `相手に${f.pierce ? '防御貫通' : ''}${f.n}ダメージ` + (f.snipe ? '(狙撃の構えなら2倍)' : '')
+  dmg: f => `相手に${f.pierce ? '防御貫通' : ''}${f.n}ダメージ` + (f.snipe ? '(狙撃の構えなら2倍。撃つと構えは解ける)' : '')
     + (f.area === 'row' ? '×相手のダイスの数(最大3回)' : f.area === 'mine' ? '×自分のダイスの数' : f.area === 'all' ? '×相手のダイスの数' : f.area === 'two' ? '(相手のダイスが2個以上なら2回)' : ''),
   rally: f => `この番の自分の攻撃すべて+${f.n}(先に効果を出すダイスにも効く)`,
   healper: f => `自分のダイス1個につき${f.n}回復`,
@@ -553,7 +553,7 @@ const FX_TEXT = {
   unguard: () => '相手の防御を消す',
   miss: () => 'ミス',
   break: () => '暗殺失敗。このダイスが壊れる(もう振られない)',
-  stance: () => '狙撃の構え(このダイスの攻撃が以後2倍)',
+  stance: () => '狙撃の構え(このダイスの次の攻撃が2倍。撃つと解ける)',
 };
 const FX_SHORT = {
   dmg: f => `${f.pierce ? '貫通' : ''}${f.n}ダメ` + (f.snipe ? '(構え×2)' : '') + (f.area === 'row' ? '×数(最大3)' : f.area === 'mine' ? '×自分の数' : f.area === 'all' ? '×数' : f.area === 'two' ? '×2' : ''),
@@ -733,7 +733,7 @@ function simulate(owned, life, rng) {
     const t = other(me), A = P[me], D = P[t];
     let n = f.n;
     const notes = [];
-    if (f.snipe && A.stance.includes(id)) { n *= 2; notes.push('狙撃の構えで2倍'); }
+    if (f.snipe && A.stance.includes(id)) { n *= 2; notes.push('狙撃の構えで2倍・構えは解ける'); A.stance = A.stance.filter(x => x !== id); }
     if (ctx.rally) { n += ctx.rally; notes.push(`全攻撃+${ctx.rally}`); }
     if (A.weaken) { n = Math.max(0, n - A.weaken); notes.push(`弱体-${A.weaken}`); A.weaken = 0; }
     if (A.buff) { n += A.buff; notes.push(`強化+${A.buff}`); A.buff = 0; }
@@ -800,7 +800,7 @@ function simulate(owned, life, rng) {
         case 'break': { const ow = ownerOf(id); P[ow].broken.push(id); L.push(`${nm(id)}のダイスが壊れた`); E(L, { t: 'break', to: ow }); break; }
         case 'stance':
           if (!M.stance.includes(id)) M.stance.push(id);
-          L.push('狙撃の構え(このダイスの攻撃が以後2倍)'); E(L, { t: 'stance', to: me });
+          L.push('狙撃の構え(このダイスの次の攻撃が2倍)'); E(L, { t: 'stance', to: me });
           break;
         case 'decoy': {
           // コピー元: 自分が落札したダイスのうち、壊れていないロック以外(引き寄せたロックで作ったときも自分のダイスから)
@@ -2338,7 +2338,7 @@ function statusRows(s) {
   if (s.lent?.length) rows.push(['🧲', `${names(s.lent)} 奪われ中`, '相手がこの番に振り、そのあと戻る']);
   if (s.borrow?.length) rows.push(['🧲', `${names(s.borrow)} を借りている`, '次の自分の番に振る']);
   if (s.shift?.length) rows.push(['↓', `${names(s.shift)} 出目ずらし`, '次に出る目が1つ下がる']);
-  for (const id of s.stance || []) rows.push(['🎯', `${esc(DIE[id].name)} 狙撃の構え`, 'このダイスの攻撃が2倍']);
+  for (const id of s.stance || []) rows.push(['🎯', `${esc(DIE[id].name)} 狙撃の構え`, 'このダイスの次の攻撃が2倍(撃つと解ける)']);
   for (const id of s.broken || []) rows.push(['💥', `${esc(DIE[id].name)} 壊れた`, 'もう振られない']);
   return rows;
 }
