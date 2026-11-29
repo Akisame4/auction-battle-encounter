@@ -20,7 +20,7 @@
   --me:#ecd9a0; --op:#e0705e; --ok:#7fc79a; --warn:#e9a74a;
   --ivory:#f4ecd8; --ink:#2a2216;
   --c-atk:#b8382c; --c-sp:#2d8a57; --c-minus:#5b4a7a; --c-face:#c9992f; --c-unk:#5d5a50;
-  --chip1:#e8e3d6; --chip10:#2e64b5; --chip50:#c0392b; --chip100:#1f8a4c; --chipmax:#1d1d1d;
+  --chip1:#e8e3d6; --chip10:#2e64b5; --chip50:#c0392b; --chip100:#1f8a4c; --chip500:#6b3fa0; --chipmax:#1d1d1d;
 }
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;color:var(--text);font-family:var(--font);font-weight:600;font-size:15px;
@@ -102,7 +102,7 @@ h3{margin:0 0 10px;font-size:13px;color:var(--sub);letter-spacing:.16em;font-wei
 .chip span{position:relative;text-shadow:0 1px 2px rgba(0,0,0,.7)}
 button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transition:transform .12s}
 .k1{--c:var(--chip1)} .k1 span{color:#2a2216;text-shadow:none} .k1::before{border-color:rgba(0,0,0,.25)}
-.k10{--c:var(--chip10)} .k50{--c:var(--chip50)} .k100{--c:var(--chip100)} .k100 span{font-size:15px} .kmax{--c:var(--chipmax)} .kmax span{font-size:13px}
+.k10{--c:var(--chip10)} .k50{--c:var(--chip50)} .k100{--c:var(--chip100)} .k100 span{font-size:15px} .k500{--c:var(--chip500)} .k500 span{font-size:15px} .kmax{--c:var(--chipmax)} .kmax span{font-size:13px}
 .chip.sm{width:44px;height:44px;font-size:13px} .chip.sm::before{inset:6px}
 .chip.down{--c:#555;background:repeating-conic-gradient(#555 0 20deg,#999 20deg 30deg)} .chip.down::before{background:#3a3a3a}
 .flychip{position:fixed;z-index:50;pointer-events:none;transition:transform .42s cubic-bezier(.3,.7,.3,1),opacity .42s}
@@ -398,10 +398,10 @@ button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transit
 // =====================================================================
 // 調整値(数値はすべて仮。バランス調整はここと能力定義テーブルで行う)
 // =====================================================================
-const START_POINTS = 1000;     // 初期チップ
-const BID_MAX = 999;           // 入札の上限
+const START_POINTS = 5000;     // 初期チップ
+const BID_MAX = 9999;          // 入札の上限(実際は所持チップ−1まで)
 const DICE_COUNT = 10;         // 1ゲームで競りに出すダイスの数(24体から抽選)
-const LIFE_PER_CHIP = 5;       // バトルのライフ = 残りチップ×この数(調整パネルで変えられる)
+const LIFE_PER_CHIP = 1;       // バトルのライフ = 残りチップ×この数(調整パネルで変えられる)
 const FACES = 6;               // ダイスの面数
 const FATIGUE_START = 10;      // 長期戦: このターン数が過ぎたら、両者が自分の番の終わりに毎回ダメージ(防御で防げない)
 const FATIGUE_DMG = 50;        // 長期戦のダメージ。FATIGUE_STEP ターンごとにこの数だけ増える
@@ -411,9 +411,9 @@ const SHOW_TIE_AMOUNT = true;  // 同額だったとき、再入札の前にそ�
 const ROLL_ANIM_MS = 900;      // ダイスが転がる演出の長さ(立体ダイスが使えないときの代わりの演出)
 const BANNER_MS = 800;         // ダイス1個分の演出が終わってから、効果と結果を見せておく時間
 const FX_GAP_MS = 520;         // 技の演出(攻撃1回・回復1回など)ごとの間隔
-const CUTIN_DMG = 100;         // ダイス1個で相手に与えるダメージの合計がこれ以上なら、キャラのカットインを出す(ダイス破壊も出す)
-const HEAVY_DMG = 80;          // 1回のダメージがこれ以上なら、当たった瞬間に少し止めて数字を大きく
-const CRIT_DMG = 150;          // 1回のダメージがこれ以上なら、白く光って強く揺らす
+const CUTIN_DMG = 200;         // ダイス1個で相手に与えるダメージの合計がこれ以上なら、キャラのカットインを出す(ダイス破壊も出す)
+const HEAVY_DMG = 160;         // 1回のダメージがこれ以上なら、当たった瞬間に少し止めて数字を大きく
+const CRIT_DMG = 300;          // 1回のダメージがこれ以上なら、白く光って強く揺らす
 const WIN_OVERLAY_MS = 5000;   // 勝敗の画面を出しておく時間
 const AUTO_ROLL_DELAY_MS = 700;
 const LOT_RESULT_MS = 2600;     // 競りの結果を見せてから次のダイスへ進むまでの時間
@@ -449,30 +449,30 @@ const MISS = { op: 'miss' }, UNGUARD = { op: 'unguard' }, BREAK = { op: 'break' 
 const PUSH = { op: 'push' }, PULL = { op: 'pull' }, SHIFT = { op: 'shift' }, PARALYZE = { op: 'paralyze' };
 const IMMOVABLE = { op: 'immovable' }, REROLL = { op: 'reroll' };
 const DICE_POOL = [
-  { id: 'olive',     name: 'オリーブ', job: 'ファイター',     f: { 1: [MISS], 2: [MISS], 3: [A(80)], 4: [A(80)], 5: [A(120)], 6: [A(120)] } },
-  { id: 'fang',      name: 'ファング', job: 'バーサーカー',   f: { 1: [MISS], 2: [A(60), SELF(20)], 3: [A(80), SELF(20)], 4: [A(100), SELF(40)], 5: [A(120), SELF(60)], 6: [A(140), SELF(80)] } },
-  { id: 'chilchil',  name: 'チルチル', job: 'グラップラー',   f: { 1: [A(40)], 2: [A(40), PUSH], 3: [A(60)], 4: [A(60), PUSH], 5: [A(80)], 6: [A(80), PUSH] } },
-  { id: 'godo',      name: 'ゴドー',   job: 'ソルジャー',     f: { 1: [A(20)], 2: [A(40), IMMOVABLE], 3: [A(40)], 4: [A(60), IMMOVABLE], 5: [A(60)], 6: [A(80), IMMOVABLE] } },
-  { id: 'lunaluna',  name: 'ルナルナ', job: 'ウォリアー',     f: { 1: [A(20)], 2: [A(20), GUARD(20)], 3: [A(40)], 4: [A(40), GUARD(20)], 5: [A(60)], 6: [A(60), GUARD(20)] } },
-  { id: 'dragon',    name: 'ドラゴン', job: 'ブラッドナイト', f: { 1: [A(20), HEAL(20)], 2: [A(20), HEAL(20)], 3: [A(20), HEAL(20)], 4: [A(40), HEAL(20)], 5: [A(40), HEAL(20)], 6: [A(60), HEAL(20)] } },
-  { id: 'jay',       name: 'ジェイ',   job: 'アサシン',       f: { 1: [BREAK], 2: [SELF(60)], 3: [AP(60)], 4: [AP(60)], 5: [KILL], 6: [KILL] } },
-  { id: 'chaco',     name: 'チャコ',   job: 'ガーディアン',   f: { 1: [A(40)], 2: [A(40)], 3: [GUARD(20)], 4: [GUARD(40)], 5: [GUARD(60)], 6: [GUARDPER(10)] } },
-  { id: 'rock',      name: 'ロック',   job: 'エンジニア',     f: { 1: [A(40)], 2: [A(40)], 3: [GUARD(20)], 4: [GUARD(20)], 5: [DECOY], 6: [DECOY] } },
-  { id: 'shinonome', name: 'シノノメ', job: '炎メイジ',       f: { 1: [A(30)], 2: [A(50)], 3: [A(50)], 4: [AMINE(20)], 5: [AMINE(30)], 6: [AMINE(50)] } },
-  { id: 'indra',     name: 'インドラ', job: '雷メイジ',       f: { 1: [A(30)], 2: [A(50)], 3: [A(50)], 4: [AALL(20)], 5: [AALL(30)], 6: [AALL(50)] } },
-  { id: 'ruma',      name: 'ルマ',     job: 'デモニスト',     f: { 1: [SELF(60)], 2: [SELF(60)], 3: [AALL(20), SELF(40)], 4: [AALL(30), SELF(80)], 5: [AALL(40), SELF(120)], 6: [AALL(50), SELF(160)] } },
-  { id: 'teruru',    name: 'テルル',   job: 'スナイパー',     f: { 1: [STANCE], 2: [STANCE], 3: [AS(20)], 4: [AS(40)], 5: [AS(60)], 6: [AS(80)] } },
-  { id: 'cocon',     name: 'ココン',   job: 'シャーマン',     f: { 1: [A(20)], 2: [A(20)], 3: [HEALPER(10)], 4: [HEALPER(10)], 5: [HEALPER(20)], 6: [HEALPER(25)] } },
-  { id: 'yue',       name: 'ユエ',     job: 'セージ',         f: { 1: [A(20)], 2: [A(20)], 3: [HEAL(60)], 4: [HEAL(80)], 5: [HEAL(80)], 6: [HEAL(100)] } },
-  { id: 'cafe',      name: 'カフェ',   job: 'ダンサー',       f: { 1: [A(40)], 2: [A(60)], 3: [HEAL(40)], 4: [GUARD(40)], 5: [HEAL(60)], 6: [REROLL] } },
-  { id: 'kashu',     name: 'カシュー', job: 'バード',         f: { 1: [A(20)], 2: [A(20)], 3: [RALLY(10)], 4: [RALLY(10)], 5: [RALLY(20)], 6: [RALLY(20)] } },
-  { id: 'moni',      name: 'モニ',     job: 'トリックスター', f: { 1: [A(20), PUSH], 2: [A(20), PUSH], 3: [ATWO(10), PUSH], 4: [A(20), PULL], 5: [A(20), PULL], 6: [ATWO(10), PULL] } },
-  { id: 'nano',      name: 'ナノ',     job: 'ウィッチ',       f: { 1: [A(20), SHIFT], 2: [ATWO(20), SHIFT], 3: [A(20), VULN(20)], 4: [ATWO(20), VULN(20)], 5: [A(20), WEAK(20)], 6: [ATWO(20), WEAK(20)] } },
-  { id: 'dean',      name: 'ディーン', job: 'スカウト',       f: { 1: [A(20), SHIFT], 2: [A(30), SHIFT], 3: [ATWO(30), SHIFT], 4: [AP(20)], 5: [AP(20)], 6: [ATWO(20, true)] } },
-  { id: 'maiyu',     name: 'マイユ',   job: 'ウォーロック',   f: { 1: [UNGUARD], 2: [UNGUARD, A(20)], 3: [UNGUARD, A(20)], 4: [UNGUARD, A(40)], 5: [UNGUARD, A(40)], 6: [UNGUARD, A(60)] } },
-  { id: 'sai',       name: 'サイ',     job: '闇医者',         f: { 1: [A(20)], 2: [A(20), POISON(20)], 3: [A(20)], 4: [A(20), POISON(20)], 5: [A(20), HEAL(20)], 6: [A(20), POISON(20)] } },
-  { id: 'bei',       name: 'ベイ',     job: 'ゴースト',       f: { 1: [REROLL], 2: [A(100)], 3: [REROLL], 4: [A(120)], 5: [REROLL], 6: [A(140)] } },
-  { id: 'fon',       name: 'フォン',   job: 'ガンナー',       f: { 1: [ATWO(20)], 2: [ATWO(30)], 3: [ATWO(40)], 4: [ATWO(50)], 5: [ATWO(60)], 6: [ATWO(70)] } },
+  { id: 'olive',     name: 'オリーブ', job: 'ファイター',     f: { 1: [MISS], 2: [MISS], 3: [A(160)], 4: [A(160)], 5: [A(240)], 6: [A(240)] } },
+  { id: 'fang',      name: 'ファング', job: 'バーサーカー',   f: { 1: [MISS], 2: [A(120), SELF(20)], 3: [A(160), SELF(20)], 4: [A(200), SELF(40)], 5: [A(240), SELF(60)], 6: [A(280), SELF(80)] } },
+  { id: 'chilchil',  name: 'チルチル', job: 'グラップラー',   f: { 1: [A(80)], 2: [A(80), PUSH], 3: [A(120)], 4: [A(120), PUSH], 5: [A(160)], 6: [A(160), PUSH] } },
+  { id: 'godo',      name: 'ゴドー',   job: 'ソルジャー',     f: { 1: [A(40)], 2: [A(80), IMMOVABLE], 3: [A(80)], 4: [A(120), IMMOVABLE], 5: [A(120)], 6: [A(160), IMMOVABLE] } },
+  { id: 'lunaluna',  name: 'ルナルナ', job: 'ウォリアー',     f: { 1: [A(40)], 2: [A(40), GUARD(20)], 3: [A(80)], 4: [A(80), GUARD(20)], 5: [A(120)], 6: [A(120), GUARD(20)] } },
+  { id: 'dragon',    name: 'ドラゴン', job: 'ブラッドナイト', f: { 1: [A(40), HEAL(40)], 2: [A(40), HEAL(40)], 3: [A(40), HEAL(40)], 4: [A(80), HEAL(40)], 5: [A(80), HEAL(40)], 6: [A(120), HEAL(40)] } },
+  { id: 'jay',       name: 'ジェイ',   job: 'アサシン',       f: { 1: [BREAK], 2: [SELF(60)], 3: [AP(120)], 4: [AP(120)], 5: [KILL], 6: [KILL] } },
+  { id: 'chaco',     name: 'チャコ',   job: 'ガーディアン',   f: { 1: [A(80)], 2: [A(80)], 3: [GUARD(20)], 4: [GUARD(40)], 5: [GUARD(60)], 6: [GUARDPER(10)] } },
+  { id: 'rock',      name: 'ロック',   job: 'エンジニア',     f: { 1: [A(80)], 2: [A(80)], 3: [GUARD(20)], 4: [GUARD(20)], 5: [DECOY], 6: [DECOY] } },
+  { id: 'shinonome', name: 'シノノメ', job: '炎メイジ',       f: { 1: [A(60)], 2: [A(100)], 3: [A(100)], 4: [AMINE(40)], 5: [AMINE(60)], 6: [AMINE(100)] } },
+  { id: 'indra',     name: 'インドラ', job: '雷メイジ',       f: { 1: [A(60)], 2: [A(100)], 3: [A(100)], 4: [AALL(40)], 5: [AALL(60)], 6: [AALL(100)] } },
+  { id: 'ruma',      name: 'ルマ',     job: 'デモニスト',     f: { 1: [SELF(60)], 2: [SELF(60)], 3: [AALL(40), SELF(40)], 4: [AALL(60), SELF(80)], 5: [AALL(80), SELF(120)], 6: [AALL(100), SELF(160)] } },
+  { id: 'teruru',    name: 'テルル',   job: 'スナイパー',     f: { 1: [STANCE], 2: [STANCE], 3: [AS(40)], 4: [AS(80)], 5: [AS(120)], 6: [AS(160)] } },
+  { id: 'cocon',     name: 'ココン',   job: 'シャーマン',     f: { 1: [A(40)], 2: [A(40)], 3: [HEALPER(20)], 4: [HEALPER(20)], 5: [HEALPER(40)], 6: [HEALPER(50)] } },
+  { id: 'yue',       name: 'ユエ',     job: 'セージ',         f: { 1: [A(40)], 2: [A(40)], 3: [HEAL(120)], 4: [HEAL(160)], 5: [HEAL(160)], 6: [HEAL(200)] } },
+  { id: 'cafe',      name: 'カフェ',   job: 'ダンサー',       f: { 1: [A(80)], 2: [A(120)], 3: [HEAL(80)], 4: [GUARD(40)], 5: [HEAL(120)], 6: [REROLL] } },
+  { id: 'kashu',     name: 'カシュー', job: 'バード',         f: { 1: [A(40)], 2: [A(40)], 3: [RALLY(10)], 4: [RALLY(10)], 5: [RALLY(20)], 6: [RALLY(20)] } },
+  { id: 'moni',      name: 'モニ',     job: 'トリックスター', f: { 1: [A(40), PUSH], 2: [A(40), PUSH], 3: [ATWO(20), PUSH], 4: [A(40), PULL], 5: [A(40), PULL], 6: [ATWO(20), PULL] } },
+  { id: 'nano',      name: 'ナノ',     job: 'ウィッチ',       f: { 1: [A(40), SHIFT], 2: [ATWO(40), SHIFT], 3: [A(40), VULN(20)], 4: [ATWO(40), VULN(20)], 5: [A(40), WEAK(20)], 6: [ATWO(40), WEAK(20)] } },
+  { id: 'dean',      name: 'ディーン', job: 'スカウト',       f: { 1: [A(40), SHIFT], 2: [A(60), SHIFT], 3: [ATWO(60), SHIFT], 4: [AP(40)], 5: [AP(40)], 6: [ATWO(40, true)] } },
+  { id: 'maiyu',     name: 'マイユ',   job: 'ウォーロック',   f: { 1: [UNGUARD], 2: [UNGUARD, A(40)], 3: [UNGUARD, A(40)], 4: [UNGUARD, A(80)], 5: [UNGUARD, A(80)], 6: [UNGUARD, A(120)] } },
+  { id: 'sai',       name: 'サイ',     job: '闇医者',         f: { 1: [A(40)], 2: [A(40), POISON(20)], 3: [A(40)], 4: [A(40), POISON(20)], 5: [A(40), HEAL(40)], 6: [A(40), POISON(20)] } },
+  { id: 'bei',       name: 'ベイ',     job: 'ゴースト',       f: { 1: [REROLL], 2: [A(200)], 3: [REROLL], 4: [A(240)], 5: [REROLL], 6: [A(280)] } },
+  { id: 'fon',       name: 'フォン',   job: 'ガンナー',       f: { 1: [ATWO(40)], 2: [ATWO(60)], 3: [ATWO(80)], 4: [ATWO(100)], 5: [ATWO(120)], 6: [ATWO(140)] } },
 ];
 for (const d of DICE_POOL) d.img = `chars/${d.id}.webp`;
 // ロックが作るデコイのダイス(競りには出ない)。自分のダイス(ロック以外)からランダムに1個を選んでコピーし、
@@ -924,7 +924,7 @@ import { getDatabase, ref, set, get, update, remove, onValue, onDisconnect, serv
 
 // [TEST] ?emu をつけるとローカルの Firebase エミュレータにつなぐ(開発用)
 const EMU = new URLSearchParams(location.search).has('emu');
-const TUNE_KEY = 'diceauction_tune_v1';
+const TUNE_KEY = 'diceauction_tune_v2'; // 初期値を大きく変えたときに番号を上げる(古い調整値を持ち越さない)
 let localTune = {};
 try { localTune = JSON.parse(lsGet(TUNE_KEY) || '{}') || {}; } catch { localTune = {}; }
 const config = EMU
@@ -2001,7 +2001,7 @@ function header(extra = '') {
 }
 
 // ---- チップ ----
-const DENOMS = [100, 50, 10, 1];
+const DENOMS = [500, 100, 50, 10, 1];
 function breakdown(n, denoms = DENOMS) {
   const out = [];
   for (const d of denoms) { const k = Math.floor(n / d); if (k) out.push([d, k]); n -= k * d; }
@@ -2232,7 +2232,7 @@ function viewStage() {
     } else {
       const v = S.bidDraft, over = v !== '' && Number(v) > max;
       tray = `<div class="tray">
-          ${[1, 10, 50, 100].map(d => `<button class="chip k${d}" data-act="chip" data-v="${d}" ${amount + d > max ? 'disabled' : ''} aria-label="${d}枚賭ける"><span>${d}</span></button>`).join('')}
+          ${[1, 10, 50, 100, 500].map(d => `<button class="chip k${d}" data-act="chip" data-v="${d}" ${amount + d > max ? 'disabled' : ''} aria-label="${d}枚賭ける"><span>${d}</span></button>`).join('')}
           <button class="chip kmax" data-act="chip" data-v="max" aria-label="上限まで賭ける"><span>MAX</span></button>
           <input id="bidInput" class="direct" type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${esc(v)}" placeholder="0" aria-label="賭ける枚数">
           <button class="ghost" data-act="chipreset">戻す</button>
