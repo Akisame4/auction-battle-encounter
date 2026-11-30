@@ -44,6 +44,9 @@ b.me,b.op{font-weight:800}
 
 /* header */
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.surr-ask{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--op)}
+.surr-ask button{padding:6px 12px}
+button.danger{border-color:var(--op);color:var(--op)}
 .logo{font-family:var(--num);font-size:26px;letter-spacing:.14em;color:var(--gold);text-shadow:0 2px 0 rgba(0,0,0,.6)}
 .logo small{font-family:var(--font);font-size:12px;color:var(--sub);letter-spacing:.06em;margin-left:8px}
 .tag{font-size:12px;color:var(--sub);border:1px solid var(--line);padding:3px 12px;border-radius:999px}
@@ -692,7 +695,16 @@ function clampBid(v, pts) {
 // pub: 公開データ(start, flag, roll, rematch)
 // rev(key): 両者の伏せ値がそろって公開されたもの {host, guest}、まだなら null
 // 状態は保存せず、毎回この2つから先頭から組み立て直す(両クライアントで必ず同じ結果になる)
+// 降参(pub/rematch/surrender/{役}=true)があれば、どこまで進んでいてもその時点で決着
 function derive(pub, rev) {
+  const V = deriveCore(pub, rev), sr = pub.rematch?.surrender;
+  if (sr?.host || sr?.guest) {
+    V.surrender = sr.host && sr.guest ? 'both' : sr.host ? 'host' : 'guest';
+    V.phase = 'result'; V.need = { rematch: true };
+  }
+  return V;
+}
+function deriveCore(pub, rev) {
   const mode = pub.start.mode;
   const V = {
     mode, reveal: MODES[mode].reveal,
@@ -1151,6 +1163,7 @@ function onGameData() {
   }
   applyTune(S.pub.start.tune); // 調整値なしなら定義テーブルの値に戻る
   S.V = derive(S.pub, rev);
+  if (S.V.surrender && surrShown !== `${S.code}/${S.g}`) { surrShown = `${S.code}/${S.g}`; S.surrAsk = false; showSurrenderOverlay(); }
   if (S.V.need?.bid !== S.bidKey) { S.bidKey = S.V.need?.bid; S.bidDraft = ''; S.err = ''; }
   soundWatch(S.V);
   runAutoActions();
@@ -1702,6 +1715,20 @@ function bigStep(role, st) {
   }
   return n >= CUTIN_DMG;
 }
+let surrShown = null;
+function showSurrenderOverlay() {
+  const [title, , kind, why] = surrenderResult();
+  PB.key = null; PB.busy = false; PB.rolls = null; // 再生中の手番の演出はここで打ち切る
+  hideBanner(); DGL?.clear(); hidePeek(); hideIntro();
+  const el = fxBox('winov ' + (kind === 'lose' ? 'lose' : ''));
+  el.innerHTML = `<div class="t">${title === 'WIN' ? 'YOU WIN' : title === 'LOSE' ? 'YOU LOSE' : 'DRAW'}</div><div class="s">🏳️ ${why}</div><div class="c">タップで閉じる</div>`;
+  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: 'both' });
+  setTimeout(() => play(kind === 'win' ? 'win' : 'lose'), 200);
+  let gone = false;
+  const close = () => { if (gone) return; gone = true; el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = () => el.remove(); };
+  el.addEventListener('click', close);
+  setTimeout(close, WIN_OVERLAY_MS);
+}
 // 勝敗の画面(押すと閉じる。WIN_OVERLAY_MS で自動で消える)
 function showWinOverlay() {
   const B = S.V.battle, w = B.result.winner;
@@ -1844,7 +1871,7 @@ async function fxPlay(ev, apply, ctx = {}) {
 const PB = { key: null, shown: 0, busy: false, log: [], snap: null, rolls: null, life: null };
 function resetPlayback() { Object.assign(PB, { key: null, shown: 0, busy: false, log: [], snap: null, rolls: null, life: null, cutPre: false }); }
 function syncPlayback() {
-  const V = S.V; if (!V?.battle) return;
+  const V = S.V; if (!V?.battle || V.surrender) return;
   const key = `${S.code}/${S.g}`;
   if (PB.key !== key) {
     // 途中から入った(再読み込み)ときは、それまでの手番は演出せずに反映する
@@ -1963,7 +1990,7 @@ const BGM = { buf: {}, loading: {}, src: null, gain: null, track: null };
 function bgmTrack() {
   if (S.screen !== 'game') return null;
   const V = S.V, B = V?.battle;
-  if (!V) return null;
+  if (!V || V.surrender) return null;
   if (!B) return 'auction'; // 競り・次のダイスの準備・バトルの準備
   if (V.phase !== 'battle' && V.phase !== 'result') return null;
   return PB.shown >= B.turns.length && !PB.busy ? null : 'battle'; // 決着を見せ終わったら止める
@@ -2099,7 +2126,7 @@ function patch(el, html) {
 function header(extra = '') {
   const tuned = S.screen === 'game' && S.pub?.start?.tune ? '<span class="tag" title="ホストが調整した能力の数値で対戦中">調整値あり</span>' : '';
   return `<header><div class="logo"><span class="full">AUCTION BATTLE ENCOUNTER</span><span class="short">ABE</span><small>オークション・バトル・エンカウンター</small></div>${extra}${tuned}<div class="spacer"></div>
-    ${S.code ? `<span class="tag">ROOM ${esc(S.code)}</span><button class="ghost" data-act="leave">退出</button>` : ''}</header>`;
+    ${S.code ? `${surrenderBtn()}<span class="tag">ROOM ${esc(S.code)}</span><button class="ghost" data-act="leave">退出</button>` : ''}</header>`;
 }
 
 // ---- チップ ----
@@ -2308,6 +2335,7 @@ function bidResultLine(c) {
 function viewStage() {
   const V = S.V, ph = V.phase;
   const head = (l, r = '') => `<div class="tbl-head"><span>${l}</span><span>${r}</span></div>`;
+  if (V.surrender) return head('GAME OVER', '降参') + `<div class="arena">${viewSurrender()}</div>`;
   if (ph === 'prepare') {
     const k = V.need.nonce, last = V.history[V.history.length - 1];
     const waiting = S.pub?.flag?.[k]?.[me()] && !S.pub?.flag?.[k]?.[op()];
@@ -2394,6 +2422,33 @@ function viewDice() {
   };
   return `<div class="dicep">${col(me())}${col(op())}</div>`;
 }
+function rematchRow() {
+  const rm = S.pub?.rematch?.go || {};
+  return `<div class="row" style="justify-content:center;margin-top:12px">
+        ${rm[me()] ? `<div class="wait" style="color:inherit">${rm[op()] ? '再戦を準備しています' : '相手の返事を待っています'}<span class="dots"></span></div>` : `<button class="btn" data-act="rematch">もう一度遊ぶ</button>`}
+        ${S.role === 'host' ? modeSelect() : ''}
+      </div>${rm[op()] && !rm[me()] ? '<div class="note">相手は再戦を希望しています</div>' : ''}`;
+}
+function surrenderResult() {
+  const s = S.V.surrender;
+  return s === 'both' ? ['DRAW', '引き分け', 'draw', '2人とも降参しました'] : s === me() ? ['LOSE', 'あなたの負け', 'lose', 'あなたが降参しました'] : ['WIN', 'あなたの勝ち', 'win', '相手が降参しました'];
+}
+function viewSurrender() {
+  const t = surrenderResult();
+  return `<div class="result ${t[2]}">${t[0]}<small>${t[1]}</small></div><div class="center turnline">🏳️ ${t[3]}</div>${rematchRow()}`;
+}
+// 降参ボタン(押すと確認を出す)
+function surrenderBtn() {
+  const V = S.V;
+  if (S.screen !== 'game' || !V || V.surrender || V.phase === 'result') return '';
+  if (S.surrAsk) return `<span class="surr-ask">降参しますか？<button class="ghost danger" data-act="surrender">降参する</button><button class="ghost" data-act="surrcancel">やめる</button></span>`;
+  return `<button class="ghost" data-act="surrask">🏳️ 降参</button>`;
+}
+async function pressSurrender() {
+  S.surrAsk = false;
+  try { await set(ref(db, `${pathGame()}/pub/rematch/surrender/${me()}`), true); }
+  catch (e) { console.warn(e); toast('降参を送れませんでした。もう一度お試しください'); render(); }
+}
 function viewBattle() {
   const V = S.V, B = V.battle;
   const shownAll = PB.shown >= B.turns.length && !PB.busy;
@@ -2401,12 +2456,7 @@ function viewBattle() {
   if (V.phase === 'result' && shownAll) {
     const w = B.result.winner;
     const t = w == null ? ['DRAW', '引き分け', 'draw'] : w === me() ? ['WIN', 'あなたの勝ち', 'win'] : ['LOSE', 'あなたの負け', 'lose'];
-    const rm = S.pub?.rematch?.go || {};
-    top = `<div class="result ${t[2]}">${t[0]}<small>${t[1]}</small></div><div class="center turnline">${fillNames(B.result.reason)}</div>
-      <div class="row" style="justify-content:center;margin-top:12px">
-        ${rm[me()] ? `<div class="wait" style="color:inherit">${rm[op()] ? '再戦を準備しています' : '相手の返事を待っています'}<span class="dots"></span></div>` : `<button class="btn" data-act="rematch">もう一度遊ぶ</button>`}
-        ${S.role === 'host' ? modeSelect() : ''}
-      </div>${rm[op()] && !rm[me()] ? '<div class="note">相手は再戦を希望しています</div>' : ''}`;
+    top = `<div class="result ${t[2]}">${t[0]}<small>${t[1]}</small></div><div class="center turnline">${fillNames(B.result.reason)}</div>${rematchRow()}`;
   } else {
     const nextT = PB.busy ? B.turns[PB.shown] : B.turns[V.rolled];
     const myTurn = V.phase === 'battle' && V.need.by === me() && !PB.busy && PB.shown >= V.rolled;
@@ -2590,6 +2640,9 @@ $app.addEventListener('click', e => {
   else if (act === 'chipreset') { S.bidDraft = ''; S.err = ''; render(); }
   else if (act === 'roll') pressRoll();
   else if (act === 'rematch') pressRematch();
+  else if (act === 'surrask') { S.surrAsk = true; render(); }
+  else if (act === 'surrcancel') { S.surrAsk = false; render(); }
+  else if (act === 'surrender') pressSurrender();
 });
 $app.addEventListener('input', e => {
   if (e.target.id === 'nameInput') lsSet(NAME_KEY, e.target.value.slice(0, 12));
