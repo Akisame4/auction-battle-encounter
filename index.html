@@ -178,7 +178,8 @@ button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transit
 .ab:last-child{border-bottom:none}
 .ab .suit{font-size:14px;color:var(--sub);text-align:center}
 .ab .n{font-weight:800;font-size:13.5px}
-.ab .d{font-size:11px;color:var(--sub);line-height:1.4}
+.ab .d{font-size:11px;color:var(--sub);line-height:1.4;display:flex;flex-wrap:wrap;gap:1px 9px}
+.ab .sf{white-space:nowrap} .ab .sf b{color:var(--gold-hi);margin-right:3px} .ab .sf .fxi{margin-right:4px} .ab .sf .fxi i{margin-right:1px}
 .ab .s{font-size:11px;color:var(--sub);text-align:right;white-space:nowrap;line-height:1.4}
 .ab.sold{opacity:.5}
 .ab.tap{cursor:pointer;border-radius:8px}
@@ -201,7 +202,13 @@ button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transit
 .lothead img{width:64px;height:64px;border-radius:10px;object-fit:cover;border:2px solid var(--gold2)}
 .lothead .nm small{display:block;font-size:11px;font-weight:600;opacity:.6}
 .lf{display:grid;gap:3px;font-size:12px;line-height:1.4}
-.lf>div{display:grid;grid-template-columns:20px 1fr;gap:6px;align-items:start}
+.lf>div{display:grid;grid-template-columns:20px 1fr;gap:6px;align-items:center}
+.fxs{display:flex;flex-wrap:wrap;gap:3px 8px;font-weight:700}
+.fxi{white-space:nowrap} .fxi i,.gloss i{font-style:normal;margin-right:2px}
+.gloss{margin-top:8px;padding-top:6px;border-top:1px dashed rgba(0,0,0,.25);display:grid;gap:2px;font-size:11px;line-height:1.35}
+.gloss>div{display:grid;grid-template-columns:18px auto 1fr;gap:4px;align-items:baseline}
+.gloss b{white-space:nowrap} .gloss span{opacity:.75}
+.skillban .be .fxs{justify-content:center;font-size:15px;color:var(--text)} .skillban .gloss{border-top-color:rgba(255,255,255,.2);text-align:left;max-width:320px;margin:6px auto 0}
 .fnum{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:var(--ink);color:var(--ivory);font-family:var(--num);font-size:11px;flex:none}
 .dcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .dcard{background:var(--ivory);color:var(--ink);border-radius:10px;padding:7px;border:1px solid var(--gold2);transition:transform .2s,box-shadow .2s}
@@ -211,6 +218,7 @@ button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transit
 .mfs{display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .mf{display:flex;gap:4px;align-items:center;font-size:10.5px;line-height:1.25;padding:2px 3px;border-radius:5px}
 .mf .fnum{width:15px;height:15px;font-size:10px}
+.mf{min-width:0} .mf .fxs{gap:0 4px;font-weight:700;min-width:0} .mf .fxi{white-space:normal} .mf .fxi i{margin-right:1px}
 .mf.hit{background:rgba(216,180,90,.35);box-shadow:0 0 0 1px var(--gold2)}
 .dcard.cur{transform:translateY(-3px);box-shadow:0 0 0 3px var(--gold),0 0 18px rgba(241,213,138,.6)}
 .dcard.broken{opacity:.45;filter:grayscale(.8)}
@@ -580,6 +588,49 @@ const FX_SHORT = {
   break: () => '壊れる',
   stance: () => '狙撃の構え',
 };
+// アイコン付きの短い表示と、出てきた言葉だけの用語説明(競りのカード・技の札で使う)
+const FX_ICON = {
+  dmg: f => [f.pierce ? '🗡️' : '⚔️', `${f.n}` + (f.area === 'row' || f.area === 'all' ? '×相手の数' : f.area === 'mine' ? '×自分の数' : f.area === 'two' ? '×2回' : '')],
+  rally: f => ['📯', `全攻撃+${f.n}`], healper: f => ['💚', `${f.n}×自分の数`], guardper: f => ['🛡️', `${f.n}×自分の数`],
+  decoy: () => ['👥', 'デコイ'], kill: () => ['💀', '破壊'], push: () => ['👋', '押し出し'], pull: () => ['🧲', '引き寄せ'],
+  shift: () => ['⬇️', '出目ずらし'], paralyze: () => ['⚡️', '麻痺'], immovable: () => ['⚓️', '移動不可'], reroll: () => ['🎲', '振り直し'],
+  self: f => ['🩸', `自傷${f.n}`], heal: f => ['💚', `${f.n}`], guard: f => ['🛡️', `${f.n}`], poison: f => ['☠️', `毒${f.n}`],
+  buff: f => ['⬆️', `次の攻撃+${f.n}`], weaken: f => ['🔻', `相手の攻撃-${f.n}`], vuln: f => ['💢', `被ダメ+${f.n}`],
+  unguard: () => ['🔓', '防御解除'], miss: () => ['✖️', 'ミス'], break: () => ['💥', '壊れる'], stance: () => ['🎯', '構え'],
+};
+// 用語: [アイコン, 名前, 説明]。効果ごとに、説明がいるものだけ
+function fxGloss(f) {
+  const g = [];
+  if (f.op === 'dmg') {
+    if (f.pierce) g.push(['🗡️', '貫通', '防御を無視してダメージ']);
+    else if (!f.area) g.push(['⚔️', '攻撃', '相手にダメージ']);
+    if (f.area === 'row' || f.area === 'all') g.push(['⚔️', '×相手の数', '相手のダイスの数だけ当たる']);
+    if (f.area === 'mine') g.push(['⚔️', '×自分の数', '自分のダイスの数だけ当たる']);
+    if (f.area === 'two') g.push(['⚔️', '×2回', '相手のダイスが2個以上なら2回当たる']);
+    if (f.snipe) g.push(['🎯', '構え', 'このダイスの次の攻撃が2倍(撃つと解ける)']);
+    return g;
+  }
+  const G = {
+    rally: ['この番の攻撃すべて+'], healper: ['自分のダイスの数だけ回復'], guardper: ['自分のダイスの数だけ防御'],
+    decoy: ['味方1個のコピーが、次の自分の番だけ出る'], kill: ['相手が最後に落札したダイスを壊す'],
+    push: ['相手のダイス1個が、次の番お休み'], pull: ['相手のダイス1個を、次の自分の番に借りて振る'],
+    shift: ['相手のダイス1個の、次の目が1下がる'], paralyze: ['相手のダイス1個が、次の番お休み'],
+    immovable: ['相手の次の番まで、自分のダイスが動かされない'], reroll: ['この番いちばん低い目の味方を振り直す'],
+    self: ['自分にダメージ'], heal: ['自分を回復'], guard: ['次に受けるダメージを減らす(重なる)'],
+    poison: ['相手の番の終わりに毎回ダメージ(重なる)'], buff: ['自分の次の攻撃が上がる'], weaken: ['相手の次の攻撃が下がる'],
+    vuln: ['相手が次に受けるダメージが増える'], unguard: ['相手の防御を消す'],
+    break: ['このダイスが壊れて、もう振れない'], stance: ['このダイスの次の攻撃が2倍(撃つと解ける)'],
+  };
+  const name = { heal: '回復', guard: '防御', healper: '回復×数', guardper: '防御×数', self: '自傷', poison: '毒', buff: '攻撃アップ', weaken: '攻撃ダウン', vuln: '被ダメ+', stance: '構え', rally: '全攻撃+' }[f.op];
+  if (G[f.op]) g.push([FX_ICON[f.op](f)[0], name || FX_ICON[f.op](f)[1], G[f.op][0]]);
+  return g;
+}
+const fxIconHtml = fx => fx.map(f => { const [i, t] = FX_ICON[f.op](f); return `<span class="fxi"><i>${i}</i>${esc(t)}</span>`; }).join('');
+function glossHtml(fxs) {
+  const seen = new Map();
+  for (const fx of fxs) for (const f of fx) for (const g of fxGloss(f)) if (!seen.has(g[1])) seen.set(g[1], g);
+  return seen.size ? `<div class="gloss">${[...seen.values()].map(([i, n, d]) => `<div><i>${i}</i><b>${esc(n)}</b><span>${esc(d)}</span></div>`).join('')}</div>` : '';
+}
 const fxText = fx => fx.map(f => FX_TEXT[f.op](f)).join('、');
 const fxShort = fx => fx.map(f => FX_SHORT[f.op](f)).join(' + ');
 const faceDesc = (id, face) => fxText(DIE[id].f[face]);
@@ -1383,7 +1434,7 @@ function showBanner(role, st) {
   } else {
     head = `<b>${who(role)}</b>の${esc(DIE[st.id].name)} ・ ${st.face}の目${st.kind === 'pre' ? ' ・ 番のはじめ' : ''}`;
     name = `<div class="bn">${esc(faceShort(st.id, st.face))}</div>`;
-    eff = `<div class="be">${esc(faceDesc(st.id, st.face))}</div>`;
+    eff = `<div class="be"><span class="fxs">${fxIconHtml(DIE[st.id].f[st.face])}</span>${glossHtml([DIE[st.id].f[st.face]])}</div>`;
   }
   // 結果の行は、対応する演出が出たときに1行ずつ見せる(revealBanner)
   const lines = st.lines.map((l, i) => [l, i]).filter(() => st.kind !== 'none');
@@ -2153,7 +2204,7 @@ function viewList() {
     else if (s) status = `<b class="${cls(s.winner)}">${who(s.winner)}</b><br>${s.price}枚${s.random ? '(ランダム)' : ''}`;
     else if (now) status = '<b style="color:var(--gold-hi)">競り中</b>';
     return `<div class="ab tap ${s ? 'sold' : ''} ${now ? 'now' : ''}" data-act="peek" data-id="${id}" role="button" tabindex="0" aria-label="${esc(d.name)}の能力を見る"><img class="av" src="${d.img}" alt="">
-      <div><div class="n">${esc(d.name)} <small class="muted">${esc(d.job)}</small></div><div class="d">${dieKnown(id) ? esc(dieSummary(id)) : '効果は伏せられています'}</div></div>
+      <div><div class="n">${esc(d.name)} <small class="muted">${esc(d.job)}</small></div><div class="d">${dieKnown(id) ? [1, 2, 3, 4, 5, 6].map(f => `<span class="sf"><b>${f}</b>${fxIconHtml(d.f[f])}</span>`).join('') : '効果は伏せられています'}</div></div>
       <div class="s">${status}</div></div>`;
   }).join('');
   return `<h3>今回の${V.list.length}個 ・ ${V.history.length}/${V.list.length}</h3>${rows ? `<div class="muted" style="font-size:11px;margin:-4px 0 4px">タップで能力を表示</div>${rows}` : '<p class="muted">抽選中…</p>'}`;
@@ -2191,7 +2242,7 @@ function viewLast() {
 }
 function lotCard(id, no) {
   const d = DIE[id], known = dieKnown(id);
-  const faces = known ? `<div class="lf">${[1, 2, 3, 4, 5, 6].map(f => `<div><span class="fnum">${f}</span>${esc(faceDesc(id, f))}</div>`).join('')}</div>`
+  const faces = known ? `<div class="lf">${[1, 2, 3, 4, 5, 6].map(f => `<div><span class="fnum">${f}</span><span class="fxs">${fxIconHtml(d.f[f])}</span></div>`).join('')}</div>${glossHtml(Object.values(d.f))}`
     : '<div class="ef"><span class="hid">面の効果は競りが終わると公開されます</span></div>';
   return `<div class="card lot"><div class="no"><span>${no}</span><span>${esc(d.job)}</span></div>
     <div class="lothead"><img src="${d.img}" alt=""><div class="nm">${esc(d.name)}<small>のダイス</small></div></div>${faces}
@@ -2276,7 +2327,7 @@ function viewDice() {
     if (snap?.lent?.includes(id)) tags.push('🧲奪われ中');
     if (snap?.shift?.includes(id)) tags.push('↓出目ずらし');
     const dim = snap?.broken?.includes(id) || out || snap?.lent?.includes(id);
-    const faces = [1, 2, 3, 4, 5, 6].map(f => `<div class="mf ${roll?.face === f ? 'hit' : ''}"><span class="fnum">${f}</span>${dieKnown(id) ? esc(faceShort(id, f)) : '？'}</div>`).join('');
+    const faces = [1, 2, 3, 4, 5, 6].map(f => `<div class="mf ${roll?.face === f ? 'hit' : ''}"><span class="fnum">${f}</span>${dieKnown(id) ? `<span class="fxs">${fxIconHtml(DIE[id].f[f])}</span>` : '？'}</div>`).join('');
     return `<div class="dcard ${cur ? 'cur' : ''} ${dim ? 'broken' : ''} ${isDecoy(id) ? 'decoy' : ''}" title="${esc(dieKnown(id) ? dieSummary(id) + (DIE[id].passive ? ' / ' + DIE[id].passive : '') : '')}">
       <div class="dh"><img src="${DIE[id].img}" alt=""><div><b>${label}</b><small>${esc(DIE[id].job)}${tags.map(t => ' ・ ' + t).join('')}</small></div></div>
       <div class="mfs">${faces}</div></div>`;
