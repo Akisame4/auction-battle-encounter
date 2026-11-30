@@ -184,6 +184,23 @@ button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transit
 .ab.sold{opacity:.5}
 .ab.tap{cursor:pointer;border-radius:8px}
 .ab.tap:hover{background:rgba(241,213,138,.07)}
+.intro{position:fixed;inset:0;z-index:84;background:rgba(4,10,7,.82);display:flex;justify-content:center;align-items:center;padding:16px;overflow:auto;animation:ifade .25s ease-out}
+.intro[hidden]{display:none}
+.intro.out{opacity:0;transition:opacity .25s}
+@keyframes ifade{from{opacity:0}}
+.intro-in{width:min(860px,100%);text-align:center}
+.intro .it{font-family:var(--num);font-size:28px;letter-spacing:.12em;color:var(--gold-hi);margin-bottom:14px;animation:ititle .5s ease-out}
+@keyframes ititle{from{opacity:0;transform:translateY(-12px)}}
+.intro .ig{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.intro .ic{width:calc(20% - 8px)}
+@media (max-width:640px){ .intro .ig{gap:6px} .intro .ic{width:calc(25% - 5px);padding:5px 3px} .intro .ic b{font-size:12px} .intro .ic small{font-size:9px} .intro .it{font-size:22px} }
+.intro .ic{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border-radius:12px;background:var(--ivory);color:var(--ink);border:2px solid var(--gold2);letter-spacing:0;box-shadow:0 6px 16px rgba(0,0,0,.45);
+  animation:ideal .55s cubic-bezier(.2,.9,.3,1.2) both;animation-delay:calc(var(--i) * 70ms)}
+.intro .ic:hover{transform:translateY(-3px);box-shadow:0 0 0 3px var(--gold),0 8px 18px rgba(0,0,0,.5)}
+.intro .ic img{width:100%;max-width:110px;aspect-ratio:1;object-fit:cover;border-radius:8px}
+.intro .ic b{font-size:14px} .intro .ic small{font-size:10px;opacity:.65;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;letter-spacing:-.03em}
+@keyframes ideal{from{opacity:0;transform:translateY(40vh) scale(.3) rotate(-25deg)}}
+.intro .ih{margin-top:14px;font-size:13px;color:var(--sub)}
 .peek{position:fixed;inset:0;z-index:85;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:center;padding:16px}
 .peek[hidden]{display:none}
 .peek-in{width:min(320px,100%)}
@@ -2029,6 +2046,40 @@ function render() {
   else if (sc === 'game') { syncPlayback(); html = viewGame(); }
   patch($app, html);
   bgmSync();
+  maybeShowIntro();
+}
+// 競りのはじめに、今回の10体をまとめて見せる(キャラをタップで能力、それ以外をタップで競りへ)
+let introEl = null, introKey = null;
+function maybeShowIntro() {
+  const V = S.V;
+  if (S.screen !== 'game') hideIntro();
+  if (S.screen !== 'game' || !V || V.phase !== 'bid' || V.history.length || !V.list?.length) return;
+  const key = `${S.code}|${S.g}`;
+  if (introKey === key) return;
+  introKey = key;
+  showIntro(V.list);
+}
+function showIntro(list) {
+  if (!introEl) {
+    introEl = document.createElement('div');
+    introEl.className = 'intro';
+    introEl.addEventListener('click', e => {
+      const c = e.target.closest('.ic');
+      if (c) showPeek(c.dataset.id); else hideIntro();
+    });
+    document.body.appendChild(introEl);
+  }
+  introEl.innerHTML = `<div class="intro-in"><div class="it">今回の${list.length}体</div>
+    <div class="ig">${list.map((id, i) => `<button class="ic" type="button" data-id="${id}" style="--i:${i}"><img src="${DIE[id].img}" alt=""><b>${esc(DIE[id].name)}</b><small>${esc(DIE[id].job)}</small></button>`).join('')}</div>
+    <div class="ih">キャラをタップで能力を見る ・ それ以外をタップで競りへ</div></div>`;
+  introEl.hidden = false;
+  introEl.classList.remove('out');
+  list.forEach((_, i) => setTimeout(() => play('chip', { gain: 0.35, rate: 1.15 + i * 0.03 }), 120 + i * 70));
+}
+function hideIntro() {
+  if (!introEl || introEl.hidden) return;
+  introEl.classList.add('out');
+  setTimeout(() => { introEl.hidden = true; }, 250);
 }
 // 入力中の欄を壊さないよう、変わったときだけ書き換える
 let lastHtml = '';
