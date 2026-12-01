@@ -129,6 +129,7 @@ button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transit
 .pot .t{font-size:11px;letter-spacing:.24em;color:rgba(239,230,207,.75)}
 .pile{position:relative;width:170px;height:118px}
 .pile .chip{position:absolute}
+.pile.take .chip{cursor:pointer;transition:transform .12s} .pile.take .chip:hover{transform:translateY(-3px)}
 .bet{font-family:var(--num);font-size:46px;color:var(--gold-hi);line-height:1;text-shadow:0 2px 0 rgba(0,0,0,.5)}
 .opbet{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:rgba(239,230,207,.75);min-width:90px}
 .tray{display:flex;gap:12px;justify-content:center;margin-top:18px;align-items:center;flex-wrap:wrap}
@@ -2138,7 +2139,8 @@ function breakdown(n, denoms = DENOMS) {
 }
 function chipHtml(v, extra = '', label = v) { return `<span class="chip k${v} ${extra}"><span>${label}</span></span>`; }
 // 卓上に積んだチップ(額面ごとに山にして並べる)
-function pileHtml(n, w = 170, h = 118, size = 52) {
+// take: 触ると回収できる(賭けている途中の自分の山)
+function pileHtml(n, w = 170, h = 118, size = 52, take = false) {
   if (!n) return `<div class="pile" style="width:${w}px;height:${h}px"></div>`;
   const cols = breakdown(n);
   const gap = Math.min(size * 0.8, (w - size) / Math.max(1, cols.length - 1));
@@ -2148,10 +2150,10 @@ function pileHtml(n, w = 170, h = 118, size = 52) {
     for (let i = 0; i < Math.min(k, 8); i++) {
       const x = left0 + ci * gap + ((i * 7 + ci * 3) % 5) - 2;
       const y = h - size - 6 - i * 6;
-      html += `<span class="chip k${d} ${size < 52 ? 'sm' : ''}" style="left:${x}px;top:${y}px;width:${size}px;height:${size}px"><span>${d}</span></span>`;
+      html += `<span class="chip k${d} ${size < 52 ? 'sm' : ''}" ${take ? `data-act="unchip" data-v="${d}" title="${d}枚戻す"` : ''} style="left:${x}px;top:${y}px;width:${size}px;height:${size}px"><span>${d}</span></span>`;
     }
   });
-  return `<div class="pile" style="width:${w}px;height:${h}px">${html}</div>`;
+  return `<div class="pile${take ? ' take' : ''}" style="width:${w}px;height:${h}px">${html}</div>`;
 }
 // 手元のチップの山(席の表示)
 function stacksHtml(n) {
@@ -2355,7 +2357,7 @@ function viewStage() {
     const tie = a === 1 ? `<div class="banner tie"><b>同額でした${SHOW_TIE_AMOUNT ? `(どちらも ${V.cur.bids[0].host}枚)` : ''}</b> ・ もう一度だけ賭けてください。再び同額ならランダムで決まります(2人とも0枚なら流れます)。</div>` : '';
     const amount = mine ? (S.mySec[key] ?? 0) : (Number(S.bidDraft) || 0);
     const opbet = `<div class="opbet">相手のベット${theirs ? `${chipHtml('?', 'down sm', '?')}<span>伏せています</span>` : `<span class="wait" style="min-height:44px">考え中<span class="dots"></span></span>`}</div>`;
-    const pot = `<div class="pot"><div class="t">${mine ? 'YOUR BET ・ 確定' : 'YOUR BET'}</div><div id="pot">${pileHtml(amount)}</div><div class="bet">${amount}</div></div>`;
+    const pot = `<div class="pot"><div class="t">${mine ? 'YOUR BET ・ 確定' : 'YOUR BET'}</div><div id="pot">${pileHtml(amount, 170, 118, 52, !mine)}</div><div class="bet">${amount}</div></div>`;
     let tray;
     if (mine) {
       tray = `<div class="note" style="margin-top:16px"><span class="wait" style="color:inherit">${theirs ? '開票しています' : '相手のベットを待っています'}<span class="dots"></span></span></div>`;
@@ -2368,7 +2370,7 @@ function viewStage() {
           <button class="ghost" data-act="chipreset">戻す</button>
           <button class="btn" data-act="bid" ${over ? 'disabled' : ''}>${amount ? 'ベット確定' : 'パス(0枚)'}</button></div>
         <div class="err center">${over ? 'それ以上は入札できません' : esc(S.err)}</div>
-        <div class="note">チップをクリックして賭ける(0〜${max}枚、所持チップは必ず1枚残ります) ・ 相手のベットは開票まで見えません ・ 2人とも0枚ならこのダイスは流れます</div>`;
+        <div class="note">チップをクリックして賭ける・積んだチップを触ると戻せる(0〜${max}枚、所持チップは必ず1枚残ります) ・ 相手のベットは開票まで見えません ・ 2人とも0枚ならこのダイスは流れます</div>`;
     }
     return head(`LOT ${String(V.round).padStart(2, '0')} / ${V.list.length}`, theirs && !mine ? '相手はベット済み' : '') + tie
       + `<div class="lotrow">${lotCard(V.cur.item, `LOT ${String(V.round).padStart(2, '0')}`)}${pot}${opbet}</div>${tray}`;
@@ -2515,8 +2517,7 @@ function viewLog() {
 // キューブは描き直しのたびに作り直されるので、回転は描画後にかける
 let cubeSpin = 0, lastCubeAnim = null;
 // チップがトレイから卓の中央へ飛んでいく演出(画面の描き直しに巻き込まれないよう body 直下に置く)
-function flyChip(fromEl, d) {
-  const to = document.getElementById('pot');
+function flyChip(fromEl, d, to = document.getElementById('pot')) {
   if (!fromEl || !to) return;
   const a = fromEl.getBoundingClientRect(), b = to.getBoundingClientRect();
   const el = document.createElement('span');
@@ -2636,6 +2637,13 @@ $app.addEventListener('click', e => {
     flyChip(t, d);
     play('chip', { rate: 0.92 + Math.random() * 0.16 });
     S.bidDraft = String(cur + d); S.err = ''; render();
+  }
+  else if (act === 'unchip') {
+    if (S.V?.phase !== 'bid' || S.pub?.flag?.[S.V.need.bid]?.[me()]) return;
+    const cur = Number(S.bidDraft) || 0, d = Number(t.dataset.v);
+    flyChip(t, d, document.querySelector(`.tray [data-act="chip"][data-v="${d}"]`) || t);
+    play('chip', { rate: 0.8 + Math.random() * 0.1 });
+    S.bidDraft = cur - d > 0 ? String(cur - d) : ''; S.err = ''; render();
   }
   else if (act === 'chipreset') { S.bidDraft = ''; S.err = ''; render(); }
   else if (act === 'roll') pressRoll();
