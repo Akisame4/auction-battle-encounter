@@ -256,6 +256,10 @@ button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transit
 .log .le{padding:7px 10px;border-radius:10px;background:rgba(0,0,0,.28);border-left:3px solid var(--line);line-height:1.55}
 .log .le.me{border-left-color:var(--me)} .log .le.op{border-left-color:var(--op)}
 .log .le .h{font-weight:800}
+.log .le .sum{font-size:15px;font-weight:800;margin:2px 0 4px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.log .le .sum .dmg{color:#ff8a7a} .log .le .sum .self{color:#f0b27a} .log .le .sum .heal{color:#8fe0a8} .log .le .sum .zero{color:rgba(239,230,207,.6);font-weight:600}
+.log .le .det{font-size:12px;color:rgba(239,230,207,.78);border-top:1px dashed rgba(239,230,207,.18);padding-top:4px;margin-top:2px}
+.log .le .det .dh{font-weight:700;color:rgba(239,230,207,.92);margin-top:3px}
 /* 技の演出 */
 .fx{position:fixed;z-index:59;pointer-events:none;transform:translate(-50%,-50%)}
 .fx.fly{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle,#fff 0 24%,#f1d58a 44%,rgba(241,213,138,0) 72%);box-shadow:0 0 30px 12px rgba(241,213,138,.6)}
@@ -2507,11 +2511,30 @@ function viewStatus(r) {
 }
 function viewLog() {
   if (!PB.log.length) return '<p class="muted">まだ誰も振っていません</p>';
-  return `<div class="log">${PB.log.map(({ role, round, st }) => {
-    const head = st.kind === 'poison' || st.kind === 'fatigue' ? `ターン${round} ${who(role)}の番の終わり`
-      : st.kind === 'none' ? `ターン${round} ${who(role)}の番`
-      : `ターン${round} ${who(role)}: ${esc(DIE[st.id].name)} ${st.face}の目「${esc(faceShort(st.id, st.face))}」${st.kind === 'pre' ? '(番のはじめ)' : ''}`;
-    return `<div class="le ${cls(role)}"><div class="h">${head}</div>${st.lines.map(fillNames).join('<br>')}</div>`;
+  // 手番ごとにまとめる(PB.log は新しい順。中は起きた順に並べ直す)
+  const groups = [];
+  for (const e of [...PB.log].reverse()) {
+    const g = groups[groups.length - 1];
+    if (g && g.role === e.role && g.round === e.round) g.steps.push(e.st);
+    else groups.push({ role: e.role, round: e.round, steps: [e.st] });
+  }
+  return `<div class="log">${groups.reverse().map(({ role, round, steps }) => {
+    // 合計: 相手に与えたダメージ・自分が受けたダメージ(自傷・毒・長期戦)・回復
+    let dmg = 0, self = 0, heal = 0;
+    for (const st of steps) for (const ev of st.ev || []) {
+      if (ev.t === 'hit') { if (ev.to === role) self += ev.n; else dmg += ev.n; }
+      else if (ev.t === 'heal') heal += ev.n;
+    }
+    const sum = [dmg ? `<span class="dmg">${who(role === 'host' ? 'guest' : 'host')}に 計${dmg}ダメージ</span>` : '',
+      self ? `<span class="self">${who(role)}自身に ${self}ダメージ</span>` : '',
+      heal ? `<span class="heal">${who(role)} ${heal}回復</span>` : ''].filter(Boolean).join('') || '<span class="zero">ダメージなし</span>';
+    const det = steps.map(st => {
+      const h = st.kind === 'poison' || st.kind === 'fatigue' ? '番の終わり'
+        : st.kind === 'none' ? ''
+        : `${esc(DIE[st.id].name)} ${st.face}の目「${esc(faceShort(st.id, st.face))}」${st.kind === 'pre' ? '(番のはじめ)' : ''}`;
+      return `${h ? `<div class="dh">${h}</div>` : ''}${st.lines.map(fillNames).join('<br>')}`;
+    }).join('');
+    return `<div class="le ${cls(role)}"><div class="h">ターン${round} ${who(role)}の番</div><div class="sum">${sum}</div><div class="det">${det}</div></div>`;
   }).join('')}</div>`;
 }
 // キューブは描き直しのたびに作り直されるので、回転は描画後にかける
