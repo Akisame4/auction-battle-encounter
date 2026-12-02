@@ -1967,7 +1967,7 @@ const MUTE_KEY = 'diceauction_mute_v1';
 const SE = { ctx: null, buf: {}, muted: lsGet(MUTE_KEY) === '1' };
 // 音量(0〜1)。BGM と効果音を別々に。このブラウザに保存する
 const VOL_KEY = 'diceauction_vol_v1';
-const VOL = (() => { try { const v = JSON.parse(lsGet(VOL_KEY) || '{}'); return { bgm: v.bgm ?? 0.7, se: v.se ?? 1 }; } catch { return { bgm: 0.7, se: 1 }; } })();
+const VOL = (() => { try { const v = JSON.parse(lsGet(VOL_KEY) || '{}'); return { bgm: v.bgm ?? 0.5, se: v.se ?? 1 }; } catch { return { bgm: 0.5, se: 1 }; } })();
 function seUnlock() {
   if (SE.ctx) { if (SE.ctx.state === 'suspended') SE.ctx.resume(); return; }
   try { SE.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
@@ -1988,7 +1988,8 @@ const BGM_TRACKS = {
   auction: { src: 'BGM/second_dealing_intro.mp3', title: 'Second Dealing', url: 'https://t-studio.booth.pm/items/6501685' },
   battle: { src: 'BGM/Hypnotic_Poison/Hypnotic_Poison_loop.mp3', title: 'Hypnotic Poison', url: 'https://t-studio.booth.pm/items/6593045' },
 };
-const BGM_VOL = 0.5;    // 音量つまみが最大のときの大きさ(つまみの初期値70%で 0.35)
+const BGM_VOL = 0.3;    // 音量つまみが最大のときの大きさ(つまみの初期値50%で 0.15。12-02 UC が dailies で選択)
+const BGM_FADE_IN = 2.5; // 鳴り始めのフェードイン(秒)
 const BGM_FADE = 1.2;   // 止める・曲を切り替えるときのフェードアウト(秒)
 const BGM = { buf: {}, loading: {}, src: null, gain: null, track: null };
 // いま流すべき曲(なければ null)。音の設定とは関係なく、画面の状態だけで決める(クレジット表示にも使う)
@@ -2022,7 +2023,7 @@ function bgmSync() {
   }
   const src = SE.ctx.createBufferSource(), g = SE.ctx.createGain(), t = SE.ctx.currentTime;
   src.buffer = BGM.buf[want]; src.loop = true;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(BGM_VOL * VOL.bgm, t + 0.8);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(BGM_VOL * VOL.bgm, t + BGM_FADE_IN);
   src.connect(g).connect(SE.ctx.destination); src.start();
   Object.assign(BGM, { src, gain: g, track: want });
 }
