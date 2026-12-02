@@ -1261,7 +1261,7 @@ async function maybeStartRematch() {
   rematchStarting = false;
 }
 function startData() {
-  const d = { mode: S.room.mode, at: serverTimestamp() };
+  const d = { mode: 'gachi', at: serverTimestamp() };
   if (Object.keys(localTune).length) d.tune = { ...localTune };
   return d;
 }
@@ -2216,9 +2216,6 @@ function tunePanel(note) {
   return `<div class="panel center"><button class="ghost" data-act="tune" style="padding:10px 26px">能力の一覧と数値の調整${n ? ` ・ 変更${n}件` : ''}</button>
     <div class="muted" style="font-size:12px;margin-top:8px">${note}</div></div>`;
 }
-function modeSelect() {
-  return `<select id="modeSel" data-act="mode">${Object.entries(MODES).map(([k, m]) => `<option value="${k}" ${S.room.mode === k ? 'selected' : ''}>${m.label}</option>`).join('')}</select>`;
-}
 function viewRoom() {
   const pl = S.room.players, isHost = S.role === 'host';
   const slot = r => {
@@ -2227,12 +2224,9 @@ function viewRoom() {
     return `<div class="slot"><span class="muted">${r === 'host' ? 'ホスト' : 'ゲスト'}${r === me() ? '(あなた)' : ''}</span>
       <b>${has ? esc(nameOf(r)) + (online === false ? ' <span class="tag warn">切断中</span>' : '') : '<span class="muted">待っています…</span>'}</b></div>`;
   };
-  const poolNote = '';
   return header() + `<div class="lobby">
     <div class="panel center"><div class="muted" style="letter-spacing:.2em;font-size:12px">ROOM NUMBER</div><div class="code">${esc(S.code)}</div><div class="muted" style="font-size:13px">この番号を相手に伝えてください</div></div>
     <div class="panel">${slot('host')}${slot('guest')}</div>
-    <div class="panel"><h2>モード</h2>${isHost ? modeSelect() : `<b>${esc(MODES[S.room.mode]?.label)}</b>`}${poolNote}
-      <div class="muted" style="font-size:12px;margin-top:8px">開示あり: 一覧で能力の効果まで見える / 開示なし: 名前だけ見える(効果は落札されたときに公開)</div></div>
     ${isHost ? tunePanel('ゲーム開始のとき、この値が相手にも配られて、その対戦はこの値で進みます。') : '<div class="muted center" style="font-size:12px">能力の数値は、ホストが調整した値で対戦します</div>'}
     ${isHost
       ? `<button class="btn" data-act="start" ${pl.guest ? '' : 'disabled'}>ゲーム開始</button>${pl.guest ? '' : '<div class="muted center" style="font-size:13px">相手の参加を待っています</div>'}`
@@ -2252,7 +2246,7 @@ function viewGame() {
   const V = S.V;
   if (!V) return header() + `<p class="muted center">読み込み中…</p>`;
   const inBattle = V.phase === 'battle' || V.phase === 'result';
-  return header(`<span class="tag">${esc(MODES[V.mode].label)}</span>`) + `<div class="game">
+  return header() + `<div class="game">
     <div class="a-me">${viewSeat(me())}</div>
     <div class="a-op">${viewSeat(op())}</div>
     <div class="a-center">
@@ -2436,7 +2430,6 @@ function rematchRow() {
   const rm = S.pub?.rematch?.go || {};
   return `<div class="row" style="justify-content:center;margin-top:12px">
         ${rm[me()] ? `<div class="wait" style="color:inherit">${rm[op()] ? '再戦を準備しています' : '相手の返事を待っています'}<span class="dots"></span></div>` : `<button class="btn" data-act="rematch">もう一度遊ぶ</button>`}
-        ${S.role === 'host' ? modeSelect() : ''}
       </div>${rm[op()] && !rm[me()] ? '<div class="note">相手は再戦を希望しています</div>' : ''}`;
 }
 function surrenderResult() {
@@ -2689,7 +2682,6 @@ $app.addEventListener('input', e => {
   }
 });
 $app.addEventListener('change', e => {
-  if (e.target.id === 'modeSel' && S.role === 'host') set(ref(db, `${pathRoom()}/mode`), e.target.value).catch(err => console.warn(err));
   if (e.target.id === 'autoRoll') { S.autoRoll = e.target.checked; scheduleAutoRoll(); }
 });
 $app.addEventListener('keydown', e => {
