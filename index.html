@@ -1994,6 +1994,7 @@ const BGM_FADE = 1.2;   // 止める・曲を切り替えるときのフェー�
 const BGM = { buf: {}, loading: {}, src: null, gain: null, track: null };
 // いま流すべき曲(なければ null)。音の設定とは関係なく、画面の状態だけで決める(クレジット表示にも使う)
 function bgmTrack() {
+  if (S.screen === 'lobby' || S.screen === 'room') return 'auction'; // ロビー・ルームでも競りの曲(そのまま競りへつながる)
   if (S.screen !== 'game') return null;
   const V = S.V, B = V?.battle;
   if (!V || V.surrender) return null;
@@ -2204,6 +2205,7 @@ function viewLobby() {
     ${tunePanel('ルームを作ったとき(ホストのとき)に、この値で対戦します。')}
     <div class="err center">${esc(S.err)}</div>
     <div class="panel">${rulesText()}</div>
+    ${bgmCredit()}
     <p class="center muted" style="font-size:12px"><a href="about.html" style="color:var(--sub)">利用規約・データの取り扱い・クレジット</a></p>
   </div>`;
 }
@@ -2236,6 +2238,7 @@ function viewRoom() {
       ? `<button class="btn" data-act="start" ${pl.guest ? '' : 'disabled'}>ゲーム開始</button>${pl.guest ? '' : '<div class="muted center" style="font-size:13px">相手の参加を待っています</div>'}`
       : `<div class="wait">ホストの開始を待っています<span class="dots"></span></div>`}
     <div class="panel">${rulesText()}</div>
+    ${bgmCredit()}
   </div>`;
 }
 
