@@ -390,6 +390,13 @@ button.chip:hover:not(:disabled){transform:translateY(-3px)} button.chip{transit
 }
 .dbg textarea{width:100%;height:160px;font-size:12px;margin-top:10px;background:#08110c;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
 /* 立体ダイスの演出と、出た技の表示 */
+/* 振ったダイスの目の札(着地後に大きく、効果の間は小さく残す) */
+.dnum{position:fixed;z-index:56;pointer-events:none;transform:translate(-50%,-100%);font-family:var(--num);font-weight:700;line-height:1;color:#fff;border-radius:12px;padding:6px 14px 4px;font-size:40px;
+  background:linear-gradient(#d9b25a,#a8822f);border:2px solid #fff3cf;box-shadow:0 4px 14px rgba(0,0,0,.55);text-shadow:0 2px 2px rgba(0,0,0,.4);transition:font-size .25s,opacity .25s,padding .25s;animation:dnumIn .35s cubic-bezier(.3,1.6,.5,1)}
+.dnum.op{background:linear-gradient(#d0503f,#962a1e);border-color:#ffd9d0}
+.dnum.small{font-size:22px;padding:4px 9px 2px;opacity:.8}
+.dnum.small.on{font-size:30px;opacity:1}
+@keyframes dnumIn{from{transform:translate(-50%,-60%) scale(.3);opacity:0}}
 #stage{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:55;opacity:0;transition:opacity .35s}
 .skillban{position:fixed;left:50%;top:60%;transform:translate(-50%,0);z-index:58;pointer-events:none;min-width:min(420px,92vw);max-width:92vw;text-align:center;
   background:linear-gradient(180deg,rgba(18,30,22,.96),rgba(8,16,11,.96));border:2px solid var(--gold);border-radius:16px;padding:12px 22px 14px;box-shadow:0 12px 40px rgba(0,0,0,.7);animation:bannerIn .28s cubic-bezier(.2,1.4,.4,1)}
@@ -444,6 +451,7 @@ const SHOW_TIE_AMOUNT = true;  // 同額だったとき、再入札の前にそ�
 const ROLL_ANIM_MS = 900;      // ダイスが転がる演出の長さ(立体ダイスが使えないときの代わりの演出)
 const BANNER_MS = 800;         // ダイス1個分の演出が終わってから、効果と結果を見せておく時間
 const FX_GAP_MS = 520;         // 技の演出(攻撃1回・回復1回など)ごとの間隔
+const DICE_HOLD_MS = 1000;     // ダイスが着地してから技に入るまで止めて、出た目の札を見せる時間(12-05 UC が dailies で C 案)
 const CUTIN_DMG = 200;         // ダイス1個で相手に与えるダメージの合計がこれ以上なら、キャラのカットインを出す(ダイス破壊も出す)
 const HEAVY_DMG = 160;         // 1回のダメージがこれ以上なら、当たった瞬間に少し止めて数字を大きく
 const CRIT_DMG = 300;          // 1回のダメージがこれ以上なら、白く光って強く揺らす
@@ -1362,7 +1370,7 @@ const DGL = (() => {
     // list: [{ id, face, mine }] を全部同時に投げ、全部が着地したら resolve(ダイスは clear() まで残す)
     function roll(list) {
       return new Promise(resolve => {
-        cancelAnimationFrame(raf); clearScene();
+        cancelAnimationFrame(raf); clearScene(); nums(null);
         const W = innerWidth, H = innerHeight, n = list.length;
         R.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R.setSize(W, H, false);
         cam = new THREE.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, -4000, 4000);
@@ -1378,7 +1386,7 @@ const DGL = (() => {
           const qFinal = new Q().setFromAxisAngle(new V3(0, 0, 1), SPIN[o.face] + (Math.random() - .5) * 0.3).multiply(UP[o.face]);
           // 自分のダイスは手前から、相手のダイスは奥から投げ込む
           return {
-            d, sh, qFinal,
+            d, sh, qFinal, mine: o.mine, face: o.face,
             x0: (Math.random() - .5) * W * .5, y0: (o.mine ? -1 : 1) * ((H / 2) / COSA + 160 + Math.random() * 80),
             x1: (c - (inRow - 1) / 2) * gap + (Math.random() - .5) * S * .2, y1: H * .04 + ((rows - 1) / 2 - r) * gap,
             T: 1.05 + Math.random() * .35, delay: i * .06,
@@ -1417,7 +1425,7 @@ const DGL = (() => {
         it.d.position.z = S * (on ? .9 : .5);
         it.sh.material.opacity = on ? .45 : .25;
       });
-      R.render(scene, cam);
+      R.render(scene, cam); placeNums(i);
     }
     // 1個だけ動かす。mode 'reroll' = 高く投げ上げて回し直す / 'shift' = 小さく跳ねて隣の面へ倒れる / 'nudge' = その場で揺れるだけ
     function rethrow(i, face, mode) {
@@ -1441,13 +1449,31 @@ const DGL = (() => {
           it.sh.scale.setScalar(S * (1.05 - Math.min(.5, h / (S * 9))));
           R.render(scene, cam);
           if (u < 1) raf = requestAnimationFrame(frame);
-          else { if (mode !== 'nudge') play('roll', { gain: .45, rate: 1.25 }); res(); }
+          else { it.face = face; placeNums(i); if (mode !== 'nudge') play('roll', { gain: .45, rate: 1.25 }); res(); }
         };
         raf = requestAnimationFrame(frame);
       });
     }
-    function clear() { cv.style.opacity = 0; setTimeout(() => { if (cv.style.opacity === '0') { clearScene(); R.render(scene, cam || new THREE.Camera()); } }, 400); }
-    return { roll, focus, clear, rethrow };
+    // 目の札。mode: 'big'(着地直後) / 'small'(効果の間) / null(消す)
+    let numEls = [], numMode = null;
+    function placeNums(focusI) {
+      if (!numMode || !cam) return;
+      items.forEach((it, i) => {
+        let el = numEls[i];
+        if (!el) { el = numEls[i] = document.createElement('div'); document.body.appendChild(el); }
+        el.className = `dnum ${it.mine ? 'me' : 'op'} ${numMode}${focusI === i ? ' on' : ''}`;
+        el.textContent = it.face;
+        const v = new V3(it.d.position.x, it.d.position.y + it.d.scale.x * .45, it.d.position.z + it.d.scale.x * .6).project(cam);
+        el.style.left = (v.x + 1) / 2 * innerWidth + 'px'; el.style.top = (1 - v.y) / 2 * innerHeight + 'px';
+      });
+    }
+    function nums(mode) {
+      numMode = mode;
+      if (!mode) { numEls.forEach(e => e.remove()); numEls = []; return; }
+      placeNums(null);
+    }
+    function clear() { nums(null); cv.style.opacity = 0; setTimeout(() => { if (cv.style.opacity === '0') { clearScene(); R.render(scene, cam || new THREE.Camera()); } }, 400); }
+    return { roll, focus, clear, rethrow, nums };
   } catch (e) { console.warn('[DGL] disabled:', e); return null; }
 })();
 
@@ -1909,7 +1935,15 @@ async function playTurn(t) {
   PB.rolls = { role: T.role, list: T.rolls.map(r => ({ ...r, face: r.face0 ?? r.face })), i: null };
   render();
   if (T.rolls.length) {
-    if (DGL) await Promise.race([DGL.roll(PB.rolls.list.map(r => ({ id: r.id, face: r.face, mine: T.role === me() }))), sleep(3400)]);
+    if (DGL) {
+      await Promise.race([DGL.roll(PB.rolls.list.map(r => ({ id: r.id, face: r.face, mine: T.role === me() }))), sleep(3400)]);
+      // 着地したら少し止めて、出た目を見せる
+      if (PB.key !== key) return;
+      DGL.nums('big');
+      await sleep(DICE_HOLD_MS);
+      if (PB.key !== key) return;
+      DGL.nums('small');
+    }
     else { play('roll', { rate: 0.95 + Math.random() * 0.1 }); await sleep(ROLL_ANIM_MS); }
   }
   // 落札した順に、ダイス1個ずつ効果を見せる
